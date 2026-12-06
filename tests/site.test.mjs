@@ -38,10 +38,11 @@ test("옛 PLUS 저장값은 저장한 날의 진행도로 복구하고 새 진�
   assert.equal(mergeSaved({ start: "2026-09-17", plus: { currentLevel: 2 } }, "2026-10-10").plus.levelPoints, 0, "명시한 진행도에 옛 최대 포인트 잔량을 섞지 않는다");
 });
 
-const renderBuiltSsrHtml = async tag => {
+// 첫 화면(/)은 블루 아카이브 드론 탭이다. 퍼스널 버닝 화면 검사는 /personal 을 그린다(정적 배포에서는 /personal/).
+const renderBuiltSsrHtml = async (tag, path = "/personal") => {
   const workerUrl = new URL("dist/server/index.js", root);
   const worker = await import(`${workerUrl.href}?${tag}-${Date.now()}`);
-  const response = await worker.default.fetch(new Request("http://localhost/"), {
+  const response = await worker.default.fetch(new Request(`http://localhost${path}`), {
     ASSETS: { fetch: async () => new Response("", { status: 404 }) },
   }, {});
   assert.equal(response.status, 200);
@@ -98,12 +99,15 @@ test("실제 서버 화면에서 입력과 결과는 버튼으로 한 묶음씩�
   assert.match(html, /value="flame" selected=""/);
 });
 
-test("탭은 퍼스널 버닝, 아이템 환산, 보상표·자료 세 개뿐이다", async () => {
-  const page = await read("app/page.tsx");
-  assert.match(page, /type ViewTab = "personal" \| "items" \| "reference"/);
-  assert.match(page, /useState<ViewTab>\("personal"\)/);
+test("탭은 블루 아카이브 드론, 퍼스널 버닝, 아이템 환산, 보상표·자료 네 개이고 첫 화면은 드론이다", async () => {
+  const [home, index, personal] = await Promise.all([read("app/home.tsx"), read("app/page.tsx"), read("app/personal/page.tsx")]);
+  const page = home;
+  assert.match(page, /type ViewTab = "drone" \| "personal" \| "items" \| "reference"/);
+  assert.match(page, /useState<ViewTab>\(initialTab\)/);
+  assert.match(index, /<Home initialTab="drone" \/>/);
+  assert.match(personal, /<Home initialTab="personal" \/>/);
   assert.match(page, /role="tablist"/);
-  ["퍼스널 버닝", "아이템 환산", "보상표·자료"].forEach(label => assert.ok(page.includes(`label: "${label}"`), label));
+  ["블루 아카이브 드론", "퍼스널 버닝", "아이템 환산", "보상표·자료"].forEach(label => assert.ok(page.includes(`label: "${label}"`), label));
   // 종료된 챌섭 계산기와 버닝 비욘드 탭은 없다.
   assert.doesNotMatch(page, /챌섭 계산기|260→280|버닝 비욘드|CHALLENGERS/);
   assert.doesNotMatch(page, /activeTab === "calculator"|activeTab === "pre280"/);
@@ -111,7 +115,7 @@ test("탭은 퍼스널 버닝, 아이템 환산, 보상표·자료 세 개뿐이
 
 test("챌섭 계산기와 버닝 비욘드 코드가 소스에 남아 있지 않다", async () => {
   const [page, planner, items, reference, tables, hook] = await Promise.all([
-    read("app/page.tsx"), read("app/personal-planner.tsx"), read("app/items-panel.tsx"), read("app/reference-panel.tsx"), read("lib/exp-tables.ts"), read("app/use-main-input.ts"),
+    read("app/home.tsx"), read("app/personal-planner.tsx"), read("app/items-panel.tsx"), read("app/reference-panel.tsx"), read("lib/exp-tables.ts"), read("app/use-main-input.ts"),
   ]);
   const all = [page, planner, items, reference, tables, hook].join("\n");
   ["simulatePre280", "runPlanningImmediately", "calculateMayrinRoi", "eterionBonusesForDate", "challengerRewardForLevel", "simulateItemInventoryConversion(", "momentumRewardForLevel"].forEach(name => {
@@ -122,7 +126,50 @@ test("챌섭 계산기와 버닝 비욘드 코드가 소스에 남아 있지 않
   assert.ok(!all.includes("2026-09-16"), "챌섭 종료일 상수가 남아 있다");
 });
 
-test("서버 렌더 첫 화면은 퍼스널 버닝 탭이고 고정 날짜로 시작한다", async () => {
+test("서버 렌더 첫 화면(/)은 블루 아카이브 드론 탭이고 200→250 결과가 바로 보인다", async () => {
+  const html = (await renderBuiltSsrHtml("ssr-drone", "/")).replaceAll("<!-- -->", "");
+  assert.match(html, /<title>블루 아카이브 드론 계산기/);
+  assert.match(html, /id="drone-panel"/);
+  assert.doesNotMatch(html, /id="personal-panel"|id="items-panel"|id="reference-panel"/);
+  assert.match(html, /남은 드론, 몇 레벨까지\?/);
+  assert.match(html, /드론으로 이 캐릭터는 몇 레벨까지 오를까요\?/);
+  assert.match(html, /지금까지 잡은 드론/);
+  assert.match(html, /Lv\.250까지 필요한 드론/);
+  assert.match(html, /55,105/); // 추천 사냥터 기준 200→250
+  assert.doesNotMatch(html, /68,229/);
+  assert.match(html, /사냥터 몬스터 레벨/);
+  // 추천 사냥터 칸: 같은 사냥터 레벨을 묶은 줄, 사냥터 칸 안내, 표의 사냥터 이름
+  assert.match(html, /<h3 id="drone-spots-title">추천 사냥터<\/h3>/);
+  // 동점이면 옮기지 않는다: 200~219 블랙헤븐 한 줄(포스 글자 없음), 255~264 리멘 한 줄
+  assert.match(html, /<b>Lv\.200~219<\/b><span>블랙헤븐 내부 미로7<\/span><small>몬스터 Lv\.219<\/small>/);
+  assert.match(html, /<b>Lv\.220~224<\/b><span>레헬른 악몽의 시계탑 4층<\/span><em>아케인포스 240<\/em><small>몬스터 Lv\.228<\/small>/);
+  assert.match(html, /<b>Lv\.255~264<\/b><span>리멘 세계가 끝나는 곳 2-5<\/span><em>아케인포스 880<\/em><small>몬스터 Lv\.264<\/small>/);
+  assert.match(html, /<b>Lv\.265~266<\/b><span>호텔 아르크스 종착지 없는 횡단열차 6<\/span><em>어센틱포스 100<\/em><small>몬스터 Lv\.269<\/small>/);
+  assert.doesNotMatch(html, /츄츄 아일랜드|얌얌 아일랜드|불타는 왕립 도서관/);
+  assert.doesNotMatch(html, /포스가 모자라|포스가 부족/);
+  assert.match(html, /비우면 추천 사냥터/);
+  assert.match(html, /<td>블랙헤븐 내부 미로7 · Lv\.219<\/td>/);
+  assert.match(html, /사냥터 칸을 비우면 레벨이 오를 때마다 추천 사냥터로 옮겨 잡는다고 보고 계산해요\./);
+  assert.match(html, /일반 몬스터 사냥으로 얻는 경험치는 넣지 않았어요\. 그래서 실제로는 조금 더 올라요\./);
+  assert.doesNotMatch(html, /숨겨진|비우면 내 레벨|늘 내 레벨에 맞는 사냥터/);
+  // 화면에서 배수를 바꾸는 길은 여전히 없다
+  assert.doesNotMatch(html, /id="drone-multiplier"|name="multiplier"/);
+  assert.doesNotMatch(html, /넉넉히 잡으면/);
+  // 채팅창 경험치 입력 칸은 뺐다(입력 칸·제목·안내 모두)
+  assert.doesNotMatch(html, /drone-observed/);
+  assert.doesNotMatch(html, /채팅창/);
+  assert.doesNotMatch(html, /게임에서 본 드론 경험치/);
+  // 접힌 칸의 배수 표 3줄과 사냥터 칸은 그대로
+  assert.match(html, /Lv\.200~284 사냥터<\/td><td>약 85\.8마리분/);
+  assert.match(html, /Lv\.285~289 사냥터<\/td><td>약 101\.3마리분/);
+  assert.match(html, /Lv\.290~299 사냥터<\/td><td>약 106\.4마리분/);
+  assert.match(html, /id="drone-field-level"/);
+  assert.match(html, /aria-selected="true"[^>]*><b>블루 아카이브 드론<\/b>|<b>블루 아카이브 드론<\/b>/);
+  // 화면에 내부 작업 용어·출처 각주가 없다.
+  assert.doesNotMatch(html, /위컴알|WZ|나무위키|하루1소재|커뮤니티 표|단일 근거|실측|조사|블로그|인벤/);
+});
+
+test("서버 렌더 /personal/ 은 퍼스널 버닝 탭이고 고정 날짜로 시작한다", async () => {
   const html = await renderBuiltSsrHtml("ssr-personal");
   assert.doesNotMatch(html, /<title><\/title>/);
   assert.match(html, /<title>퍼스널 버닝 플래너/);
@@ -261,7 +308,8 @@ test("보스 프리셋과 사냥터 선택이 화면에 연결돼 있다", async
 test("스타일이 퍼스널 화면 부품을 모두 갖고 좁은 화면에서 한 줄로 쌓인다", async () => {
   const css = await read("app/globals.css");
   [".pb-cards", ".pb-card", ".pb-advice", ".pb-steps", ".pb-step", ".pb-sources", ".pb-assume", ".pb-formula", ".pb-boss", ".pb-boss-add", ".pb-choice", ".pb-check", ".pb-table-wrap"].forEach(selector => assert.ok(css.includes(selector), selector));
-  assert.match(css, /\.view-tabs \{[^}]*grid-template-columns: repeat\(3, 1fr\)/);
+  assert.match(css, /\.view-tabs \{[^}]*grid-template-columns: repeat\(4, 1fr\)/);
+  assert.match(css, /\.drone-panel \{/);
   assert.match(css, /@media \(max-width: 1100px\) \{ \.pb-cards \{ grid-template-columns: 1fr; \} \}/);
   assert.match(css, /\.item-conversion-panel \{/);
 });
@@ -293,16 +341,19 @@ test("보상표·자료 탭이 공식 PLUS 표와 하루1소재 표를 보여 �
   assert.deepEqual(premium.filter(([, text]) => text.includes("상급 EXP 1,500")).map(([level]) => level), [4, 7, 10]);
 });
 
-test("배포 경로와 메타데이터가 퍼스널 버닝을 가리킨다", async () => {
-  const [layout, workflow, pkg] = await Promise.all([read("app/layout.tsx"), read(".github/workflows/pages.yml"), read("package.json")]);
-  assert.match(layout, /퍼스널 버닝 플래너/);
-  assert.match(layout, /퍼스널 버닝, 언제 어디까지\?/);
-  assert.match(layout, /new URL\("og\.png", siteBase\)/);
+test("배포 경로와 메타데이터: 첫 화면은 드론 계산기, /personal/ 은 퍼스널 버닝", async () => {
+  const [layout, workflow, pkg, personal] = await Promise.all([read("app/layout.tsx"), read(".github/workflows/pages.yml"), read("package.json"), read("app/personal/page.tsx")]);
+  assert.match(layout, /블루 아카이브 드론 계산기/);
+  assert.match(layout, /남은 드론, 몇 레벨까지\?/);
+  assert.match(personal, /퍼스널 버닝 플래너/);
+  assert.match(personal, /퍼스널 버닝, 언제 어디까지\?/);
+  assert.match(personal, /new URL\("og\.png", siteBase\)/);
   assert.doesNotMatch(layout, /챌린저스 EXP 패스|메이린|285·290, 언제 찍을까/);
   assert.match(workflow, /pnpm run build/);
   assert.match(pkg, /tests\/exp-tables\.test\.mjs/);
   assert.match(pkg, /tests\/main-planner\.test\.mjs/);
   assert.match(pkg, /tests\/site\.test\.mjs/);
+  assert.match(pkg, /tests\/drone-planner\.test\.mjs/);
 });
 
 test("버튼 줄은 내용과 연결돼 있고 방향키로 옮겨 간다", async () => {
