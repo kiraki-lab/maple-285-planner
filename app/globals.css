@@ -87,7 +87,7 @@ main { overflow: hidden; }
 .hero h1 { max-width: 950px; margin: 20px 0 12px; font-size: clamp(64px, 8.4vw, 132px); line-height: .92; letter-spacing: -.075em; font-weight: 950; }
 .hero > p { max-width: 690px; margin: 0; color: #666670; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.65; }
 
-.view-tabs { width: min(1440px, calc(100% - 64px)); margin: 0 auto 32px; padding: 7px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; border: 1px solid rgba(17,18,26,.12); border-radius: 20px; background: #fffdf7; box-shadow: 0 8px 24px rgba(29,25,54,.07); }
+.view-tabs { width: min(1440px, calc(100% - 64px)); margin: 0 auto 32px; padding: 7px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border: 1px solid rgba(17,18,26,.12); border-radius: 20px; background: #fffdf7; box-shadow: 0 8px 24px rgba(29,25,54,.07); }
 .view-tabs button { min-height: 62px; padding: 10px 16px; display: flex; align-items: flex-start; justify-content: center; flex-direction: column; gap: 3px; border: 0; border-radius: 14px; color: #555560; background: transparent; cursor: pointer; text-align: left; transition: color .18s ease, background .18s ease, transform .18s ease; }
 .view-tabs button:hover { color: var(--ink); background: rgba(17,18,26,.05); }
 .view-tabs button.active { color: white; background: var(--ink); }
@@ -169,6 +169,8 @@ summary::-webkit-details-marker { display: none; }
 .item-conversion-mark.type-adv { background: #2673c9; }
 .item-conversion-name, .item-conversion-value, .item-conversion-percent { min-width: 0; display: grid; gap: 3px; }
 .item-conversion-name b { font-size: 14px; }
+.item-conversion-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: #716b78; font-size: 12px; font-weight: 750; }
+.item-conversion-quantity input { width: 80px; max-width: 100%; min-width: 0; min-height: 32px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); }
 .item-conversion-name small, .item-conversion-value small, .item-conversion-percent small { color: #716b78; font-size: 12px; font-weight: 750; }
 .item-conversion-value b { overflow-wrap: anywhere; color: #34303b; font-size: 13px; }
 .item-conversion-percent { justify-items: end; text-align: right; }
@@ -214,7 +216,7 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
   .hero { padding: 66px 0 30px; }
   .hero h1 { font-size: clamp(58px, 18vw, 90px); }
   .hero > p { font-size: 16px; }
-  .view-tabs { margin-bottom: 20px; grid-template-columns: repeat(4, minmax(120px, 1fr)); overflow-x: auto; position: static; }
+  .view-tabs { margin-bottom: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); position: static; }
   .view-tabs button { min-height: 56px; }
 .calculator-shell { margin: 28px auto; }
   .controls, .results { padding: 22px; border-radius: 22px; }
@@ -689,7 +691,8 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .drone-head h2 { margin: 6px 0 8px; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -.04em; }
 .drone-head p { margin: 0; max-width: 760px; color: #5a5663; font-size: 14px; line-height: 1.65; }
 .drone-inputs { margin-top: 20px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.drone-bands table { width: 100%; border-collapse: collapse; font-size: 12px; }
+/* 좁은 화면의 전역 table { min-width: 520px } 를 끈다: 이 표는 두 열이라 부모 폭 안에 다 들어간다. */
+.drone-bands table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
 .drone-bands td { padding: 4px 2px; border-top: 1px solid #e6e1f2; }
 .drone-bands td + td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .drone-field { min-width: 0; padding: 12px 13px; display: grid; align-content: start; gap: 7px; border: 1px solid #dcd7ea; border-radius: 15px; background: #f8f6ff; color: #4e4e58; font-size: 12px; font-weight: 800; }
@@ -724,7 +727,10 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .drone-table th:first-child, .drone-table td:first-child { text-align: left; }
 .drone-table th { color: #6d6878; font-size: 12px; }
 .drone-more .pb-table-wrap { margin: 0; padding: 0 6px 10px; }
-.drone-table th:nth-child(2), .drone-table td:nth-child(2) { text-align: left; min-width: 10em; word-break: keep-all; }
+/* 열 순서: 레벨 · 이 레벨에 드는 드론 · 누적 · 드론 1마리 · 사냥터. 좁은 화면에서도 앞 두 열은 밀지 않고 보인다. */
+.drone-table th:nth-child(5), .drone-table td:nth-child(5) { text-align: left; min-width: 10em; word-break: keep-all; }
+/* 숫자 칸은 줄을 바꾸지 않는다(좁은 화면에서 「10,495마 / 리」로 끊겼다). 넘치는 뒤 열은 옆으로 밀어 본다. */
+.drone-table td:not(:nth-child(5)) { white-space: nowrap; }
 .drone-spots { margin-top: 14px; padding: 14px 16px; border: 1px solid #cfc8e7; border-radius: 14px; background: #f5f2ff; }
 .drone-spots h3 { margin: 0 0 8px; font-size: 14px; font-weight: 900; color: #3d3a46; }
 .drone-spots ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
@@ -735,6 +741,59 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .drone-spots li em { grid-area: force; font-style: normal; color: #7a7486; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .drone-spots li small { grid-area: mob; justify-self: end; color: #6d6878; font-size: 12px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .drone-spots p { margin: 0; font-size: 13px; font-weight: 700; color: #3d3a46; line-height: 1.55; }
+.drone-spots p.drone-spots-note { margin-top: 8px; color: #6d6878; font-size: 12px; font-weight: 650; word-break: keep-all; }
+.drone-spots p.drone-spots-note + p.drone-spots-note { margin-top: 2px; }
+.drone-contents { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--soft-line); border-radius: 14px; }
+.drone-burning-setting { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 12px; margin-top: 14px; }
+.drone-burning { min-width: 0; }
+.drone-burning select { width: 100%; min-width: 0; }
+.drone-burning-setting p { margin: 0; color: #6d6878; font-size: 12px; }
+.drone-alts-body { display: grid; justify-items: start; gap: 10px; padding: 0 16px 16px; }
+.drone-alt-examples { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: #6d6878; font-size: 13px; }
+.drone-alt-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 10px; align-items: start; width: 100%; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--soft-line); border-radius: 10px; }
+.drone-alt-row legend { padding: 0 4px; font-size: 13px; font-weight: 800; }
+.drone-alt-row .drone-presets { grid-column: 1 / -1; }
+.drone-alt-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.drone-alt-total { display: grid; gap: 3px; font-size: 14px; }
+.drone-alt-total p { margin: 0; }
+@media (max-width: 560px) {
+  .drone-alt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drone-alt-row .drone-burning { grid-column: 1 / -1; }
+}
+.drone-contents h3 { margin: 0 0 10px; font-size: 15px; font-weight: 900; }
+.drone-contents-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.drone-content-field { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.drone-content-field p, .drone-contents-note { margin: 0; color: #6d6878; font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.drone-contents-note { margin-top: 8px; }
+.drone-epic-mult select { min-width: 0; font-size: 12px; }
+.drone-winter-choice { grid-column: 1 / -1; min-width: 0; }
+.drone-winter-choice small { color: #6d6878; font-size: 12px; }
+.drone-plan-results { display: grid; gap: 18px; margin-top: 18px; }
+.drone-plan-results h4 { margin: 0; font-size: 15px; }
+.drone-plan-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); gap: 8px; padding: 0; margin: 8px 0 0; list-style: none; }
+.drone-plan-totals li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 6px; align-items: center; min-width: 0; border: 1px solid #e4def1; background: #f8f6ff; border-radius: 12px; padding: 10px; font-size: 12px; }
+.drone-plan-totals li > span:not(.pb-exp-icon), .drone-plan-totals strong, .drone-plan-totals small { grid-column: 2; }
+.drone-plan-totals strong { color: #4d3bad; font-size: 15px; }
+.drone-plan-days { display: grid; gap: 6px; margin-top: 10px; }
+.drone-day { min-width: 0; border: 1px solid #e4def1; background: #fcfbff; border-radius: 12px; }
+.drone-day > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 10px 12px; list-style: none; cursor: pointer; font-size: 13px; }
+.drone-day > summary::-webkit-details-marker { display: none; }
+.drone-day > summary > span { display: grid; gap: 3px; min-width: 0; }
+.drone-day > summary > span:last-child { text-align: right; color: #4d3bad; }
+.drone-day > summary b::before { content: "▸ "; color: #6842d5; }
+.drone-day[open] > summary b::before { content: "▾ "; }
+.drone-day > summary small { color: #6d6878; font-size: 11px; overflow-wrap: anywhere; }
+.drone-day-details { padding: 0 12px 12px; color: #4e4658; font-size: 12px; overflow-wrap: anywhere; }
+.drone-day-details p { margin: 5px 0; }
+.drone-plan-recipe { border-top: 1px solid #e4def1; padding: 7px 0; }
+.drone-plan-recipe summary { cursor: pointer; }
+.drone-plan-recipe h5 { margin: 0 0 3px; font-size: 12px; }
+.drone-plan-recipe ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.drone-plan-recipe li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 2px 0; }
+@media (max-width: 720px) {
+  .drone-contents-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.drone-notice { display: block; color: #b4235a; font-size: 12px; font-weight: 800; line-height: 1.45; word-break: keep-all; }
 @media (max-width: 520px) {
   .drone-spots li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lv mob" "name name" "force force"; }
 }

@@ -278,7 +278,22 @@ const pre280Content: Record<number, Pre280Content> = {
 };
 
 // 2026-10-25 하루1소재 22q2t3v1bf7hj.js d 정수 원본. % 반올림을 역산하지 않는다.
+// 200~259는 메이플로드의 지역별 평일 1판 정수 응답. docs/research/drone-contents-2026-12-08.md
+const arcaneMonsterParkRawPerRun = [
+  [255, 15_552_557_400],
+  [250, 14_058_901_000],
+  [245, 11_716_616_500],
+  [240, 8_712_814_920],
+  [235, 6_919_667_370],
+  [230, 5_993_511_040],
+  [225, 4_707_573_370],
+  [220, 3_217_660_990],
+  [210, 1_285_078_680],
+  [200, 359_915_080],
+] as const;
+
 const pre280MonsterParkRawPerRun = (level: number) => {
+  if (level < 260) return arcaneMonsterParkRawPerRun.find(([minLevel]) => level >= minLevel)?.[1] ?? 0;
   if (level >= 275) return 76_639_838_000;
   if (level >= 270) return 52_818_835_200;
   if (level >= 265) return 44_435_446_300;

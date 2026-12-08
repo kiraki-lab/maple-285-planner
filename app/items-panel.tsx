@@ -9,7 +9,6 @@ import {
   simulateItemInventoryConversion,
 } from "@/lib/exp-tables";
 import type { CustomRewardType } from "@/lib/exp-tables";
-import { ownedRewardInventory } from "@/lib/owned-rewards.mjs";
 import { assetUrl } from "./asset-url";
 import type { MainInputState } from "./use-main-input";
 
@@ -29,23 +28,29 @@ const ROWS: { type: CustomRewardType; mark: string; iconSrc: string; label: stri
 const clampLevel = (value: number) => Math.max(LEVEL_MIN, Math.min(LEVEL_MAX, Math.round(Number.isFinite(value) ? value : LEVEL_MIN)));
 const clampExp = (value: number) => Math.max(0, Math.min(99.999, Number.isFinite(value) ? value : 0));
 
-export default function ItemsPanel({ state, goPersonal }: { state: MainInputState; goPersonal: () => void }) {
+export default function ItemsPanel({ state, counts, onCountChange }: {
+  state: MainInputState;
+  counts: Partial<Record<CustomRewardType, string>>;
+  onCountChange: (type: CustomRewardType, value: string) => void;
+}) {
   const { input } = state;
-  // 레벨·경험치는 퍼스널 탭 값으로 시작하되 이 탭에서 따로 바꿔 볼 수 있다.
   const [levelText, setLevelText] = useState<string | null>(null);
   const [expText, setExpText] = useState<string | null>(null);
   const level = clampLevel(levelText?.trim() ? Number(levelText) : input.level);
   const exp = clampExp(expText?.trim() ? Number(expText) : input.exp);
-  const inventory = ownedRewardInventory(input);
+  const inventory = Object.fromEntries(ROWS.map(({ type }) => {
+    const value = Number(counts[type]);
+    const quantity = Number.isFinite(value) ? Math.max(0, value) : 0;
+    return [type, type === "sauna" ? quantity : Math.floor(quantity)];
+  }));
   const result = simulateItemInventoryConversion({ level, exp, inventory });
   const gain = (result.level - result.startLevel) * 100 + result.exp - result.startExp;
-  const hasInventory = ROWS.some(row => inventory[row.type] > 0);
 
   return <section className="standalone-panel tab-panel efficiency-screen" id="items-panel" role="tabpanel" aria-labelledby="items-tab">
     <ExpEfficiencyPanel state={state} />
     <section className="item-conversion-panel" aria-labelledby="item-conversion-title">
       <div className="item-conversion-head">
-        <div><span>보유 보상 · 획득량 환산</span><h2 id="item-conversion-title">전부 쓰면 어디까지 오르나요?</h2><p>퍼스널 버닝 탭에 입력한 보유량을 선택 레벨부터 순서대로 사용합니다. 레벨이 오르면 다음 아이템은 새 레벨 값을 적용합니다.</p></div>
+        <div><span>보유 보상 · 획득량 환산</span><h2 id="item-conversion-title">전부 쓰면 어디까지 오르나요?</h2><p>지금 쓸 수 있는 아이템 수량을 아래에 넣어 주세요. 레벨이 오르면 다음 아이템은 새 레벨 기준으로 계산해요.</p></div>
         <div className="item-conversion-inputs">
           <label className="efficiency-level-picker" htmlFor="item-level-input">
             <span>현재 레벨</span>
@@ -55,7 +60,6 @@ export default function ItemsPanel({ state, goPersonal }: { state: MainInputStat
           </label>
           <label className="item-conversion-exp" htmlFor="item-exp-input"><span>현재 경험치</span><div>
             <input id="item-exp-input" type="number" min="0" max="99.999" step="0.001" inputMode="decimal" value={expText ?? String(input.exp)} onChange={event => setExpText(event.target.value)} onBlur={() => setExpText(expText?.trim() ? String(exp) : null)} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /><b>%</b></div></label>
-          <button type="button" className="item-conversion-sync" onClick={() => { setLevelText(null); setExpText(null); }}>퍼스널 탭 현재값 불러오기</button>
         </div>
       </div>
       <div className="item-conversion-result" aria-live="polite">
@@ -69,16 +73,18 @@ export default function ItemsPanel({ state, goPersonal }: { state: MainInputStat
           const percent = itemConversionPercent(row.type, level, row.sampleAmount);
           return <article className={!available ? "unavailable" : ""} key={row.type}>
             <span className={`item-conversion-mark type-${row.type}`} aria-hidden="true">{row.iconSrc ? <i className="item-conversion-icon" style={{ backgroundImage: `url(${assetUrl(row.iconSrc)})` }} /> : row.mark}</span>
-            <div className="item-conversion-name"><b>{row.label}</b><small>보유 {inventory[row.type].toLocaleString("ko-KR", { maximumFractionDigits: 2 })}{row.unit}</small></div>
+            <div className="item-conversion-name"><b>{row.label}</b><label className="item-conversion-quantity">보유 <input
+              type="number" min="0" step={row.type === "sauna" ? "0.01" : "1"} inputMode={row.type === "sauna" ? "decimal" : "numeric"}
+              aria-label={`${row.label} 보유량`} value={counts[row.type] ?? "0"} onChange={event => onCountChange(row.type, event.target.value)}
+              onBlur={() => onCountChange(row.type, String(inventory[row.type]))}
+            />{row.unit}</label></div>
             <div className="item-conversion-value"><small>{available ? row.sampleUnit : "사용 조건"}</small><b>{available ? formatItemConversionExperience(raw) : "Lv.280부터"}</b></div>
             <div className="item-conversion-percent"><small>획득량</small><b>{available ? `+${percent.toFixed(percent >= 1 ? 2 : 3)}%p` : "-"}</b></div>
           </article>;
         })}
       </div>
-      {!hasInventory && <div className="item-conversion-empty"><p>보유량이 0이라 결과가 그대로입니다. 퍼스널 버닝 탭의 PLUS와 「남은 출석·보유 보상」에 실제 남은 수량을 입력해 주세요.</p><button type="button" onClick={goPersonal}>퍼스널 버닝 탭으로 이동</button></div>}
       <div className="item-conversion-notes">
         <p><b>사용 순서:</b> 블루베리 → 메카베리 → 크림슨 → VIP 사우나 → 비약(269) → 비약(279) → 상급 EXP. 크림슨은 메카베리와 같은 농장이지만 동렙몹 마릿수가 고정입니다. 280 미만에서 시작하면 메카베리·크림슨은 280에 닿은 뒤 씁니다.</p>
-        <p><b>보유량 기준일: {input.start}.</b> 그날 사용할 수 있는 9월·10월 PLUS 보유분과 출석·사과 보상만 합합니다. 9월 PLUS·사과 보상은 10/22 02:00, 10월 PLUS·출석 보상은 11/19 02:00 만료입니다. 일 단위 계산이라 만료일 새벽 2시간은 제외합니다. 자동으로 받을 PLUS 보상·사냥용 부스터·4배 쿠폰은 포함하지 않습니다.</p>
         {level < 280 && <p><b>260~279:</b> 이 표는 아이템 자체 경험치 환산입니다.</p>}
         <a href="https://maplescouter.com/ko/exp/item" target="_blank" rel="noreferrer">메이플스카우터 소비아이템 환산과 대조</a>
       </div>

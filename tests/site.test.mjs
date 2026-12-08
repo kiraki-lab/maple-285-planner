@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
@@ -38,13 +39,45 @@ test("옛 PLUS 저장값은 저장한 날의 진행도로 복구하고 새 진�
   assert.equal(mergeSaved({ start: "2026-09-17", plus: { currentLevel: 2 } }, "2026-10-10").plus.levelPoints, 0, "명시한 진행도에 옛 최대 포인트 잔량을 섞지 않는다");
 });
 
-// 첫 화면(/)은 블루 아카이브 드론 탭이다. 퍼스널 버닝 화면 검사는 /personal 을 그린다(정적 배포에서는 /personal/).
-const renderBuiltSsrHtml = async (tag, path = "/personal") => {
+const fetchBuilt = async (tag, path) => {
   const workerUrl = new URL("dist/server/index.js", root);
   const worker = await import(`${workerUrl.href}?${tag}-${Date.now()}`);
-  const response = await worker.default.fetch(new Request(`http://localhost${path}`), {
+  return worker.default.fetch(new Request(`http://localhost${path}`), {
     ASSETS: { fetch: async () => new Response("", { status: 404 }) },
   }, {});
+};
+
+// 공개 경로에서 내려간 퍼스널 플래너의 기존 화면 단언은 보관된 컴포넌트를 직접 렌더해서 이어 간다.
+let legacyPersonalHtml;
+async function renderLegacyPersonal() {
+  const [{ createServer }, { createElement }, { renderToString }, { defaultMainInput }] = await Promise.all([
+    import("vite"), import("react"), import("react-dom/server"), import("../lib/main-planner.mjs"),
+  ]);
+  const vite = await createServer({
+    configFile: false,
+    appType: "custom",
+    cacheDir: fileURLToPath(new URL("dist/legacy-ssr-cache", root)),
+    optimizeDeps: { noDiscovery: true, include: [] },
+    resolve: { alias: { "@": fileURLToPath(root) } },
+    server: { middlewareMode: true, watch: null, ws: false },
+    oxc: { jsx: { runtime: "automatic" } },
+  });
+  try {
+    const { default: PersonalPlanner } = await vite.ssrLoadModule("/app/personal-planner.tsx");
+    const { SSR_START } = await vite.ssrLoadModule("/app/use-main-input.ts");
+    const { createMainContext } = await vite.ssrLoadModule("/lib/exp-tables.ts");
+    return renderToString(createElement(PersonalPlanner, {
+      ctx: createMainContext(),
+      state: { today: SSR_START, input: defaultMainInput(SSR_START) },
+    }));
+  } finally {
+    await vite.close();
+  }
+}
+
+const renderBuiltSsrHtml = async (tag, path) => {
+  if (!path) return legacyPersonalHtml ??= renderLegacyPersonal();
+  const response = await fetchBuilt(tag, path);
   assert.equal(response.status, 200);
   return response.text();
 };
@@ -99,15 +132,15 @@ test("실제 서버 화면에서 입력과 결과는 버튼으로 한 묶음씩�
   assert.match(html, /value="flame" selected=""/);
 });
 
-test("탭은 블루 아카이브 드론, 퍼스널 버닝, 아이템 환산, 보상표·자료 네 개이고 첫 화면은 드론이다", async () => {
-  const [home, index, personal] = await Promise.all([read("app/home.tsx"), read("app/page.tsx"), read("app/personal/page.tsx")]);
+test("탭은 블루 아카이브 드론, 아이템 환산, 보상표·자료 세 개이고 첫 화면은 드론이다", async () => {
+  const [home, index] = await Promise.all([read("app/home.tsx"), read("app/page.tsx")]);
   const page = home;
-  assert.match(page, /type ViewTab = "drone" \| "personal" \| "items" \| "reference"/);
+  assert.match(page, /type ViewTab = "drone" \| "items" \| "reference"/);
   assert.match(page, /useState<ViewTab>\(initialTab\)/);
   assert.match(index, /<Home initialTab="drone" \/>/);
-  assert.match(personal, /<Home initialTab="personal" \/>/);
   assert.match(page, /role="tablist"/);
-  ["블루 아카이브 드론", "퍼스널 버닝", "아이템 환산", "보상표·자료"].forEach(label => assert.ok(page.includes(`label: "${label}"`), label));
+  ["블루 아카이브 드론", "아이템 환산", "보상표·자료"].forEach(label => assert.ok(page.includes(`label: "${label}"`), label));
+  assert.doesNotMatch(page, /label: "퍼스널 버닝"/);
   // 종료된 챌섭 계산기와 버닝 비욘드 탭은 없다.
   assert.doesNotMatch(page, /챌섭 계산기|260→280|버닝 비욘드|CHALLENGERS/);
   assert.doesNotMatch(page, /activeTab === "calculator"|activeTab === "pre280"/);
@@ -146,7 +179,19 @@ test("서버 렌더 첫 화면(/)은 블루 아카이브 드론 탭이고 200→
   assert.match(html, /<b>Lv\.255~264<\/b><span>리멘 세계가 끝나는 곳 2-5<\/span><em>아케인포스 880<\/em><small>몬스터 Lv\.264<\/small>/);
   assert.match(html, /<b>Lv\.265~266<\/b><span>호텔 아르크스 종착지 없는 횡단열차 6<\/span><em>어센틱포스 100<\/em><small>몬스터 Lv\.269<\/small>/);
   assert.doesNotMatch(html, /츄츄 아일랜드|얌얌 아일랜드|불타는 왕립 도서관/);
-  assert.doesNotMatch(html, /포스가 모자라|포스가 부족/);
+  // 뉴비용 설명 두 줄(실사용 점검 반영). 포스 문장은 대표 말에 기댄 것이라 한 곳에만 있다.
+  assert.match(html, /<p class="drone-spots-note">몬스터 Lv\.는 그 사냥터에 나오는 몬스터 레벨이에요\. 드론도 같은 레벨로 나와요\.<\/p>/);
+  assert.match(html, /<p class="drone-spots-note drone-force-note">아케인포스·어센틱포스는 그 지역 몬스터를 잡을 때 필요한 수치예요\. 드론은 포스가 모자라도 잡을 수 있어요\.<\/p>/);
+  assert.equal((html.match(/포스가 모자라/g) || []).length, 1);
+  assert.equal(((await read("app/drone-panel.tsx")).match(/포스가 모자라/g) || []).length, 1);
+  assert.doesNotMatch(html, /포스가 부족/);
+  // ±20 은 풀어 쓴다
+  assert.match(html, /드론은 내 레벨에서 20레벨 차이 안쪽의 몬스터가 나오는 사냥터에서만 나와요\./);
+  assert.doesNotMatch(await read("app/drone-panel.tsx"), /±/);
+  // 레벨별 표: 레벨 바로 옆에 이 레벨에 드는 드론
+  assert.match(html, /<th>레벨<\/th><th>이 레벨에 드는 드론<\/th><th>누적<\/th><th>드론 1마리<\/th><th>사냥터<\/th>/);
+  // 처음 화면에는 범위 밖 알림이 없다
+  assert.doesNotMatch(html, /drone-notice|넣을 수 있어요|높아야 해요/);
   assert.match(html, /비우면 추천 사냥터/);
   assert.match(html, /<td>블랙헤븐 내부 미로7 · Lv\.219<\/td>/);
   assert.match(html, /사냥터 칸을 비우면 레벨이 오를 때마다 추천 사냥터로 옮겨 잡는다고 보고 계산해요\./);
@@ -169,13 +214,16 @@ test("서버 렌더 첫 화면(/)은 블루 아카이브 드론 탭이고 200→
   assert.doesNotMatch(html, /위컴알|WZ|나무위키|하루1소재|커뮤니티 표|단일 근거|실측|조사|블로그|인벤/);
 });
 
-test("서버 렌더 /personal/ 은 퍼스널 버닝 탭이고 고정 날짜로 시작한다", async () => {
-  const html = await renderBuiltSsrHtml("ssr-personal");
-  assert.doesNotMatch(html, /<title><\/title>/);
-  assert.match(html, /<title>퍼스널 버닝 플래너/);
+test("서버는 /personal과 /personal/을 제공하지 않고 보관한 화면은 고정 날짜로 렌더된다", async () => {
+  const canonical = await fetchBuilt("removed-personal", "/personal");
+  const trailingSlash = await fetchBuilt("removed-personal-slash", "/personal/");
+  assert.equal(canonical.status, 404);
+  assert.doesNotMatch(await canonical.text(), /id="personal-panel"/);
+  assert.equal(trailingSlash.status, 308);
+  assert.equal(trailingSlash.headers.get("location"), "/personal");
+  const html = await renderBuiltSsrHtml("legacy-personal");
   assert.match(html, /id="personal-panel"/);
   assert.doesNotMatch(html, /id="calculator-panel"|id="pre280-panel"|id="items-panel"|id="reference-panel"/);
-  assert.match(html, /퍼스널 버닝, 언제 어디까지\?/);
   // 날짜는 서버와 클라이언트가 같게 시작하고 마운트 뒤에 오늘로 바뀐다.
   assert.match(html, /value="2026-10-22"/);
   // 입력과 결과가 서버 렌더에도 있다.
@@ -308,21 +356,27 @@ test("보스 프리셋과 사냥터 선택이 화면에 연결돼 있다", async
 test("스타일이 퍼스널 화면 부품을 모두 갖고 좁은 화면에서 한 줄로 쌓인다", async () => {
   const css = await read("app/globals.css");
   [".pb-cards", ".pb-card", ".pb-advice", ".pb-steps", ".pb-step", ".pb-sources", ".pb-assume", ".pb-formula", ".pb-boss", ".pb-boss-add", ".pb-choice", ".pb-check", ".pb-table-wrap"].forEach(selector => assert.ok(css.includes(selector), selector));
-  assert.match(css, /\.view-tabs \{[^}]*grid-template-columns: repeat\(4, 1fr\)/);
+  assert.match(css, /\.view-tabs \{[^}]*grid-template-columns: repeat\(3, 1fr\)/);
   assert.match(css, /\.drone-panel \{/);
+  // 좁은 화면 전역 table { min-width: 520px } 를 드론 기준 표만 끈다(부모 폭 안에 값이 보이게)
+  assert.ok(css.includes("  table { min-width: 520px; }"));
+  assert.match(css, /\.drone-bands table \{[^}]*min-width: 0;/);
+  assert.match(css, /\.drone-table th:nth-child\(5\), \.drone-table td:nth-child\(5\) \{ text-align: left; min-width: 10em;/);
+  assert.match(css, /\.drone-notice \{ display: block;/);
+  assert.match(css, /\.drone-table td:not\(:nth-child\(5\)\) \{ white-space: nowrap; \}/);
   assert.match(css, /@media \(max-width: 1100px\) \{ \.pb-cards \{ grid-template-columns: 1fr; \} \}/);
   assert.match(css, /\.item-conversion-panel \{/);
 });
 
-test("아이템 환산 탭은 퍼스널 탭 입력을 쓰고 이동 버튼을 갖는다", async () => {
+test("아이템 환산 탭은 자체 보유량 입력을 쓴다", async () => {
   const items = await read("app/items-panel.tsx");
   assert.match(items, /전부 쓰면 어디까지 오르나요/);
-  assert.match(items, /퍼스널 탭 현재값 불러오기/);
+  assert.match(items, /aria-label=\{\x60\$\{row\.label\} 보유량\x60\}/);
   assert.match(items, /simulateItemInventoryConversion\(\{ level, exp, inventory \}\)/);
   assert.match(items, /assetUrl\(row\.iconSrc\)/);
   assert.ok(items.includes('type: "potion279", mark: "비약", iconSrc: "/efficiency-icons/growth-potion-279.png"'));
   for (const icon of ["crimson-mekaberry", "growth-potion-269", "growth-potion-279", "adv-exp-coupon"]) assert.ok((await stat(new URL(`../public/efficiency-icons/${icon}.png`, import.meta.url))).size > 300, icon);
-  assert.match(items, /goPersonal/);
+  assert.doesNotMatch(items, /퍼스널( 버닝)? 탭|goPersonal/);
 });
 
 test("보상표·자료 탭이 공식 PLUS 표와 하루1소재 표를 보여 준다", async () => {
@@ -341,13 +395,11 @@ test("보상표·자료 탭이 공식 PLUS 표와 하루1소재 표를 보여 �
   assert.deepEqual(premium.filter(([, text]) => text.includes("상급 EXP 1,500")).map(([level]) => level), [4, 7, 10]);
 });
 
-test("배포 경로와 메타데이터: 첫 화면은 드론 계산기, /personal/ 은 퍼스널 버닝", async () => {
-  const [layout, workflow, pkg, personal] = await Promise.all([read("app/layout.tsx"), read(".github/workflows/pages.yml"), read("package.json"), read("app/personal/page.tsx")]);
+test("배포 경로와 메타데이터는 드론 계산기를 첫 화면으로 둔다", async () => {
+  const [layout, workflow, pkg] = await Promise.all([read("app/layout.tsx"), read(".github/workflows/pages.yml"), read("package.json")]);
   assert.match(layout, /블루 아카이브 드론 계산기/);
   assert.match(layout, /남은 드론, 몇 레벨까지\?/);
-  assert.match(personal, /퍼스널 버닝 플래너/);
-  assert.match(personal, /퍼스널 버닝, 언제 어디까지\?/);
-  assert.match(personal, /new URL\("og\.png", siteBase\)/);
+  await assert.rejects(stat(new URL("app/personal/page.tsx", root)), { code: "ENOENT" });
   assert.doesNotMatch(layout, /챌린저스 EXP 패스|메이린|285·290, 언제 찍을까/);
   assert.match(workflow, /pnpm run build/);
   assert.match(pkg, /tests\/exp-tables\.test\.mjs/);

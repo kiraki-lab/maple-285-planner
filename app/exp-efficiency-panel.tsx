@@ -96,7 +96,7 @@ export default function ExpEfficiencyPanel({ state }: { state: MainInputState })
     </article>;
   };
   return <section className="exp-compare eff-redesign eff-simple" aria-labelledby="exp-compare-title">
-    <div className="eff-page-heading"><div><span className="eff-eyebrow">지금 시세로 비교하기</span><h2 id="exp-compare-title">돋보기, 얼마면 사도 될까요?</h2></div><button type="button" onClick={() => { setChanged({}); setDisplay({}); setBases({}); upd((draft: MainInput) => { draft.efficiency = { bonus: null, doping: null }; }); }}>플래너 값으로 맞추기</button></div>
+    <div className="eff-page-heading"><div><span className="eff-eyebrow">지금 시세로 비교하기</span><h2 id="exp-compare-title">돋보기, 얼마면 사도 될까요?</h2></div><button type="button" onClick={() => { setChanged({}); setDisplay({}); setBases({}); upd((draft: MainInput) => { draft.efficiency = { bonus: null, doping: null }; }); }}>비교값 되돌리기</button></div>
     {result.errors.length === 0 && <section className={`eff-verdict ${good ? 'is-good' : current === null || current === undefined ? '' : 'is-bad'}`} aria-label="지금의 구매 판단">
       <div className="eff-verdict-heading"><Icon id="ordinary" level={level} /><div><p>Lv.{values.level} · 사냥터 Lv.{values.fieldLevel} · 추가 경험치 {number(Number(values.bonus), 2)}%</p><h3>수상한 돋보기{primary > 0 ? <><strong data-price-line={primary}>{money(Math.floor(primary))}</strong><span>이하면 사세요</span></> : <strong>에픽 1단계가 먼저예요</strong>}</h3></div></div>
       <div className="eff-current-price" role="status" aria-live="polite"><span>지금 시세 {current === null || current === undefined ? '입력 전' : money(current)}</span><span aria-hidden="true">→</span><b className={current === null || current === undefined ? '' : good ? 'good' : 'bad'}>{verdict}</b></div>
@@ -111,14 +111,14 @@ export default function ExpEfficiencyPanel({ state }: { state: MainInputState })
     </div>
     <details className="eff-more-inputs"><summary>더 보기 <span>사냥터 · 탐정 시세 · 도핑 도우미</span></summary>
       <div className="eff-fields">{field('fieldLevel', '사냥터 몬스터 레벨', 260, 299)}{field('detectivePrice', '탐정예티 돋보기 (만 메소)', 0, undefined, 10000)}{field('won', '1억 메소 = 원', 1)}{field('shardPrice', '솔 에르다 조각 (만 메소)', 0, undefined, 10000)}</div>
-      <p className="eff-help">탐정 시세는 {MARKET_DATE} 스카니아 매물 기준이에요. 메포 시세를 바꾸면 플래너의 에픽 비용도 함께 바뀌어요.</p>
+      <p className="eff-help">탐정 시세는 {MARKET_DATE} 스카니아 매물 기준이에요. 메포 시세를 바꾸면 에픽 던전 비용도 바뀌어요.</p>
       <details className="eff-helper"><summary>도핑 항목으로 합계 만들기</summary><p className="eff-help">이 비교에만 적용해요. 기간 사냥량과 보유 쿠폰은 바뀌지 않아요. 이미 포함한 버프는 중복해서 더하지 마세요.</p><div className="eff-fields">
         {DOPING_GROUPS.map(group => <label className="field" key={group.id}><span>{group.label}</span><select value={doping[group.id]} onChange={e => updateDoping({ ...doping, [group.id]: Number(e.target.value) })}>{group.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>)}
         <label className="eff-check"><input type="checkbox" checked={doping.pendant} onChange={e => updateDoping({ ...doping, pendant: e.target.checked })} />정령의 펜던트 +30%</label>
         <label className="eff-check"><input type="checkbox" checked={doping.title} onChange={e => updateDoping({ ...doping, title: e.target.checked })} />부티크 사냥 칭호 +100%</label>
         <label className="field"><span>그 외 추가 경험치 %</span><input type="number" min={0} max={9999} step="any" value={doping.other} onChange={e => updateDoping({ ...doping, other: Math.max(0, Number(e.target.value) || 0) })} /></label>
       </div></details>
-      <p className="eff-help">추가 경험치를 직접 바꾸면 비교값으로 저장돼요. 플래너의 도핑을 가져오려면 「플래너 값으로 맞추기」를 누르세요.</p>
+      <p className="eff-help">추가 경험치를 직접 바꾸면 비교값으로 저장돼요.</p>
     </details>
     {result.errors.length > 0 ? <p role="alert">{result.errors.join(' ')}</p> : <>
       <section className="eff-chart" aria-labelledby="eff-chart-title"><div className="eff-section-heading"><h3 id="eff-chart-title">에픽 1단계보다 얼마나 쌀까요?</h3><span>{dungeon.name} 기준 · 짧은 막대가 더 저렴해요</span></div>

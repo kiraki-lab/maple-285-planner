@@ -587,3 +587,80 @@ test("저장값 복원 회귀: 비운 사냥터 칸은 추천, 넣은 칸은 그
   const fixed = restoreSavedInput({ level: "200", target: "220", field: "219" }, defaults);
   assert.equal(dronesToTarget({ level: 200, targetLevel: 220, field: clampDroneField(fixed.field, 200), tables }), 6_318);
 });
+
+// 실사용 점검(verify/calc-live-check-20261206.md) 반영: 범위 밖 입력 알림, 드론 수 상한, 0명 문장.
+import { charactersSentence, countNotice, DRONE_NOTICES, droneCountInput, fieldNotice, levelNotice, percentNotice, targetNotice } from "../lib/drone-view.mjs";
+
+test("알림 문구는 주문 문구 그대로다", () => {
+  assert.deepEqual({ ...DRONE_NOTICES }, {
+    level: "레벨은 101~299까지 넣을 수 있어요",
+    target: "목표 레벨은 지금 레벨보다 높아야 해요",
+    percent: "경험치는 0~99.999% 사이로 넣어 주세요",
+    field: "드론은 내 레벨에서 20레벨 차이 안쪽의 사냥터에서만 나와요. 그 안으로 맞춰 계산했어요",
+    count: "드론은 모두 160,000마리까지 들어와요",
+  });
+});
+
+test("레벨 알림: 100·300·빈 칸·글자·음수는 알리고, 101~299 와 범위 안 소수는 알리지 않는다", () => {
+  for (const text of ["100", "300", "", "abc", "-5", "1e3"]) assert.equal(levelNotice(text), DRONE_NOTICES.level, text);
+  for (const text of ["101", "199", "200", "299", "215.7", "299.5", " 250 "]) assert.equal(levelNotice(text), null, text);
+  // 칸에서 벗어나면 칸 글자는 계산에 쓴 값이 된다(300 → 299, 100 → 101)
+  assert.equal(String(clampDroneLevel(Number("300"))), "299");
+  assert.equal(String(clampDroneLevel(Number("100"))), "101");
+});
+
+test("목표 알림: 지금 레벨 이하·빈 칸이면 알리고, 칸에서 벗어나면 계산 목표로 맞춘다", () => {
+  for (const text of ["200", "150", "", "abc"]) assert.equal(targetNotice(text, 200), DRONE_NOTICES.target, text);
+  for (const text of ["201", "250", "999"]) assert.equal(targetNotice(text, 200), null, text);
+  assert.equal(targetNotice("250", 260), DRONE_NOTICES.target); // 레벨을 목표보다 높게 바꾼 경우
+  const { commit } = targetFieldBlur(targetFieldChange(TARGET_FIELD_IDLE, "150"), 200);
+  assert.equal(commit, "201");
+});
+
+test("경험치 알림: 빈 칸은 0이라 조용하고, 음수·100 이상은 알린다. 넷째 자리 버림은 알리지 않는다", () => {
+  for (const text of ["", "0", "42.169", "99.999", "99.9999"]) assert.equal(percentNotice(text), null, text);
+  for (const text of ["100", "250", "-10", "abc"]) assert.equal(percentNotice(text), DRONE_NOTICES.percent, text);
+  assert.equal(String(clampDronePercent("100")), "99.999");
+  assert.equal(String(clampDronePercent("-10")), "0");
+});
+
+test("사냥터 알림: 내 레벨과 21레벨 이상 차이 나면 알리고 그 안으로 맞춘 값으로 계산한다", () => {
+  assert.equal(fieldNotice("221", 200), DRONE_NOTICES.field);
+  assert.equal(fieldNotice("179", 200), DRONE_NOTICES.field);
+  assert.equal(fieldNotice("219", 250), DRONE_NOTICES.field); // 레벨을 올려 사냥터가 범위 밖이 된 경우
+  for (const [text, level] of [["", 200], ["220", 200], ["180", 200], ["200", 200], ["300", 290]]) assert.equal(fieldNotice(text, level), null, `${text}@${level}`);
+  assert.equal(clampDroneField("221", 200), 220);
+  assert.equal(clampDroneField("179", 200), 200);
+});
+
+test("드론 수: 160,000 을 넘으면 160,000 으로 맞추고 알린다(남은 드론·잡은 드론 같음)", () => {
+  assert.equal(droneCountInput("1000000"), 160_000);
+  assert.equal(droneCountInput("99999999999999999999"), 160_000);
+  assert.equal(droneCountInput("160000"), 160_000);
+  assert.equal(droneCountInput("123.7"), 123);
+  assert.equal(droneCountInput("-5"), 0);
+  assert.equal(droneCountInput("abc"), 0);
+  for (const text of ["160001", "1000000", "99999999999999999999"]) assert.equal(countNotice(text), DRONE_NOTICES.count, text);
+  for (const text of ["160000", "0", "", "-5", "160000.9"]) assert.equal(countNotice(text), null, text);
+  // 남은 드론 1,000,000 을 넣어도 계산은 160,000마리 기준(점검 때는 Lv.283·18명이 나왔다)
+  const big = planDrones({ level: 200, percent: 0, killed: 0, dronesOverride: droneCountInput("1000000"), targetLevel: 250, tables });
+  const base = planDrones({ level: 200, percent: 0, killed: 0, dronesOverride: null, targetLevel: 250, tables });
+  assert.equal(big.drones, 160_000);
+  assert.deepEqual([big.all.level, big.characters.count, big.characters.leftover], [base.all.level, base.characters.count, base.characters.leftover]);
+  // 잡은 드론이 160,000 을 넘어도 남은 드론은 0
+  assert.equal(planDrones({ level: 200, percent: 0, killed: droneCountInput("500000"), dronesOverride: null, targetLevel: 250, tables }).drones, 0);
+});
+
+test("나눠 쓰기 문장: 0명이면 「한 명 더」 대신 남은 드론을 다 쓴 결과를 말한다", () => {
+  const zero = planDrones({ level: 285, percent: 0, killed: 0, dronesOverride: null, targetLevel: 290, tables });
+  assert.equal(zero.characters.count, 0);
+  assert.equal(charactersSentence(zero.characters, 290), "한 명도 Lv.290까지는 못 가요. 남은 160,000마리를 다 쓰면 Lv.285 69.47%까지 올라요.");
+  const two = planDrones({ level: 200, percent: 0, killed: 0, dronesOverride: null, targetLevel: 250, tables });
+  assert.equal(charactersSentence(two.characters, 250), "Lv.250까지 한 명에 55,105마리. 남은 49,790마리로 한 명 더 Lv.248 15.01%까지.");
+  const none = planDrones({ level: 200, percent: 0, killed: 0, dronesOverride: 0, targetLevel: 250, tables });
+  assert.equal(charactersSentence(none.characters, 250), "한 명도 Lv.250까지는 못 가요.");
+  // 명 수가 천을 넘을 수 있다(200→201 은 한 명에 몇십 마리) — 화면은 쉼표를 넣어 보인다
+  const many = planDrones({ level: 200, percent: 0, killed: 0, dronesOverride: null, targetLevel: 201, tables });
+  assert.ok(many.characters.count >= 1000);
+  assert.match(many.characters.count.toLocaleString("ko-KR"), /^\d{1,3}(,\d{3})+$/);
+});
