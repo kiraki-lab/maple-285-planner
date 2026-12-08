@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { clampParkRuns, DRONE_CONTENT_MIN_LEVEL } from "@/lib/drone-contents.mjs";
-import { formatLevelPercent } from "@/lib/drone-view.mjs";
+import { formatDroneCount, formatLevelPercent } from "@/lib/drone-view.mjs";
 import { epicBonusStage1Info } from "@/lib/main-planner.mjs";
 import { SourceIcon } from "./experience-source";
 
@@ -33,7 +33,7 @@ function experience(value: number) {
 
 function formula(step: Step) {
   const base = experience(step.baseRaw);
-  if (step.key === "drone") return `몬스터 Lv.${step.mobLevel} · ${base} × ${number(step.runs)}마리${step.approximate ? " · 어림" : ""}`;
+  if (step.key === "drone") return `몬스터 Lv.${step.mobLevel} · ${base} × ${formatDroneCount(step.runs, step.approximate)}`;
   const count = step.key === "monsterPark" ? ` × ${number(step.runs)}판` : "";
   const extras = [
     step.sunday ? "50%(일요일)" : "",
@@ -52,7 +52,7 @@ function DayPlan({ day }: { day: Day }) {
     return { key, steps, runs: steps.reduce((total, step) => total + step.runs, 0), raw: steps.reduce((total, step) => total + step.raw, 0) };
   }).filter(group => group.runs > 0);
   const raw = groups.reduce((total, group) => total + group.raw, 0);
-  const names = groups.map(({ key, runs }) => key === "drone" ? `드론 ${number(runs)}마리` : key === "monsterPark" ? `몬스터파크 ${runs}판` : labels[key]);
+  const names = groups.map(({ key, runs, steps }) => key === "drone" ? `드론 ${formatDroneCount(runs, steps.some(step => step.approximate))}` : key === "monsterPark" ? `몬스터파크 ${runs}판` : labels[key]);
 
   return <details className="drone-day" data-drone-plan-date={day.date}>
     <summary>

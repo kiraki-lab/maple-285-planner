@@ -17,8 +17,10 @@ import {
   charactersSentence,
   countNotice,
   droneCountInput,
+  DRONE_UNDER_200_NOTE,
   fieldNotice,
   fieldSegments,
+  formatDroneCount,
   formatLevelPercent,
   levelNotice,
   longerRows,
@@ -103,9 +105,9 @@ export default function DronePanel() {
   const needed = combined.needed;
   const enough = drones >= needed;
   const short = needed - drones;
-  const segments = fieldSegments(longerRows(all, toTarget));
-  const allApproximate = all.rows.some(row => row.approximate && row.drones > 0);
-  const targetApproximate = toTarget.rows.some(row => row.approximate);
+  const approximate = level < 200;
+  const segments = approximate ? [] : fieldSegments(longerRows(all, toTarget));
+  const count = (value: number) => formatDroneCount(value, approximate);
 
   return <section className="standalone-panel tab-panel drone-screen" id="drone-panel" role="tabpanel" aria-labelledby="drone-tab">
     <section className="drone-panel" aria-labelledby="drone-title">
@@ -152,36 +154,35 @@ export default function DronePanel() {
         <article className="drone-card main">
           <small>남은 드론 {n(drones)}마리를 이 캐릭터에 다 쓰면</small>
           <div className="drone-route"><span>{lvText(all.startLevel, all.startPercent, { exp: all.startExp, required: all.startRequired })}</span><i aria-hidden="true">→</i><strong>{lvText(all.level, all.percent, all)}</strong></div>
-          <p>{all.level >= DRONE_TARGET_MAX ? `300레벨까지 ${n(all.used)}마리를 쓰고 ${n(all.left)}마리가 남아요.` : `+${all.level - all.startLevel}레벨`}{allApproximate && " · 어림"}</p>
+          <p>{all.level >= DRONE_TARGET_MAX ? `300레벨까지 ${count(all.used)}를 쓰고 ${count(all.left)}가 남아요.` : `+${all.level - all.startLevel}레벨`}</p>
           {combined.active && <p>일일 퀘스트·몬스터파크까지 하면 {lvText(combined.all.level, combined.all.percent, combined.all)}</p>}
         </article>
         <article className="drone-card">
           <small>Lv.{target}까지 필요한 드론</small>
-          <strong>{Number.isFinite(needed) ? `${n(needed)}마리` : "-"}</strong>
-          {targetApproximate && <small>어림</small>}
-          <p>{!Number.isFinite(needed) ? "이 값으로는 계산할 수 없어요." : enough ? `남은 드론으로 충분해요. ${n(drones - needed)}마리가 남아요.` : `${n(short)}마리가 모자라요.`}</p>
-          {combined.active && toTarget.reachedTarget && <small>드론만 쓰면 {n(toTarget.used)}마리</small>}
+          <strong>{Number.isFinite(needed) ? count(needed) : "-"}</strong>
+          <p>{!Number.isFinite(needed) ? "이 값으로는 계산할 수 없어요." : enough ? `남은 드론으로 충분해요. ${count(drones - needed)}가 남아요.` : `${count(short)}가 모자라요.`}</p>
+          {combined.active && toTarget.reachedTarget && <small>드론만 쓰면 {count(toTarget.used)}</small>}
         </article>
         <article className="drone-card">
           <small>같은 Lv.{level} 캐릭터로 나눠 쓰면</small>
           <strong>{n(characters.count)}명</strong>
-          <p>{charactersSentence(characters, target)}</p>
+          <p>{charactersSentence(characters, target, approximate)}</p>
         </article>
       </div>
 
       <section className="drone-spots" aria-labelledby="drone-spots-title">
         <h3 id="drone-spots-title">추천 사냥터</h3>
+        {approximate && <p>{field === null ? DRONE_UNDER_200_NOTE : "Lv.200 아래는 어림이에요. 지금은 직접 넣은 사냥터 레벨로 계산하고 있어요."}</p>}
         {field === null
-          ? <ol>{segments.map(seg => <li key={seg.from}><b>{seg.from === seg.to ? `Lv.${seg.from}` : `Lv.${seg.from}~${seg.to}`}</b><span>{seg.label ?? "내 레벨 사냥터"}{seg.approximate && " · 어림"}</span>{seg.force && <em>{forceText(seg.force)}</em>}<small>몬스터 Lv.{seg.mobLevel}</small></li>)}</ol>
-          : <p>사냥터 칸에 넣은 몬스터 Lv.{field}로 계산하고 있어요. 칸을 비우면 추천 사냥터로 계산해요.</p>}
-        <p className="drone-spots-note">몬스터 Lv.는 그 사냥터에 나오는 몬스터 레벨이에요. 드론도 같은 레벨로 나와요.</p>
+          ? !approximate && <ol>{segments.map(seg => <li key={seg.from}><b>{seg.from === seg.to ? `Lv.${seg.from}` : `Lv.${seg.from}~${seg.to}`}</b><span>{seg.label ?? "내 레벨 사냥터"}</span>{seg.force && <em>{forceText(seg.force)}</em>}<small>몬스터 Lv.{seg.mobLevel}</small></li>)}</ol>
+          : !approximate && <p>사냥터 칸에 넣은 몬스터 Lv.{field}로 계산하고 있어요. 칸을 비우면 추천 사냥터로 계산해요.</p>}
+        {!approximate && <p className="drone-spots-note">몬스터 Lv.는 그 사냥터에 나오는 몬스터 레벨이에요. 드론도 같은 레벨로 나와요.</p>}
         {/* 포스 안내: 대표 말(여러 후기)에 기댄 문장이라 이 한 곳에만 둔다. 뺄 때는 이 줄만 지운다. */}
-        {field === null && <p className="drone-spots-note drone-force-note">아케인포스·어센틱포스는 그 지역 몬스터를 잡을 때 필요한 수치예요. 드론은 포스가 모자라도 잡을 수 있어요.</p>}
+        {field === null && !approximate && <p className="drone-spots-note drone-force-note">아케인포스·어센틱포스는 그 지역 몬스터를 잡을 때 필요한 수치예요. 드론은 포스가 모자라도 잡을 수 있어요.</p>}
       </section>
 
       <div className="drone-burning-setting">
         <BurningSelect id="drone-burning" value={input.burning} onChange={burning => set({ burning })} />
-        {segments.some(seg => seg.approximate && !seg.label) && <p>이 구간은 어림값이에요.</p>}
       </div>
       <DroneAlts alts={alts} setAlts={setAlts} drones={drones} mainInput={droneInput} />
 
@@ -210,14 +211,14 @@ export default function DronePanel() {
         <div className="pb-table-wrap">
           <table className="drone-table">
             <thead><tr><th>레벨</th><th>이 레벨에 드는 드론</th><th>누적</th><th>드론 1마리</th><th>사냥터</th></tr></thead>
-            <tbody>{toTarget.rows.map(row => <tr key={row.level}><td>Lv.{row.level}</td><td>{n(row.drones)}마리</td><td>{n(row.cumulative)}마리</td><td>{exp(row.perDrone)}</td><td>{row.fieldLabel ? `${row.fieldLabel} · ` : ""}Lv.{row.mobLevel}{row.approximate && " · 어림"}</td></tr>)}</tbody>
+            <tbody>{toTarget.rows.map(row => <tr key={row.level}><td>Lv.{row.level}</td><td>{formatDroneCount(row.drones, row.level < 200)}</td><td>{count(row.cumulative)}</td><td>{exp(row.perDrone)}</td><td>{row.fieldLabel ? `${row.fieldLabel} · ` : ""}Lv.{row.mobLevel}</td></tr>)}</tbody>
           </table>
         </div>
       </details>
 
       <div className="drone-notes">
         <p>드론 경험치는 캐릭터 레벨이 아니라 사냥터 몬스터 레벨을 따라요. 드론은 내 레벨에서 {DRONE_LEVEL_RANGE}레벨 차이 안쪽의 몬스터가 나오는 사냥터에서만 나와요.</p>
-        <p>{field === null ? "사냥터 칸을 비우면 레벨이 오를 때마다 추천 사냥터로 옮겨 잡는다고 보고 계산해요." : `Lv.${field} 사냥터에서 계속 잡다가, 캐릭터가 Lv.${field}보다 높아지면 내 레벨에 맞는 사냥터로 옮긴다고 보고 계산해요.`}</p>
+        {(!approximate || field !== null) && <p>{field === null ? "사냥터 칸을 비우면 레벨이 오를 때마다 추천 사냥터로 옮겨 잡는다고 보고 계산해요." : `Lv.${field} 사냥터에서 계속 잡다가, 캐릭터가 Lv.${field}보다 높아지면 내 레벨에 맞는 사냥터로 옮긴다고 보고 계산해요.`}</p>}
         <p>드론 경험치에는 경험치 쿠폰·부스터 같은 추가 경험치가 붙지 않아요. 일반 몬스터 사냥으로 얻는 경험치는 넣지 않았어요. 그래서 실제로는 조금 더 올라요.</p>
         <p>오늘 쓸 드론은 오늘, 12/10 충전분은 그날 써요. 그날 일과는 일일 퀘스트 → 몬스터파크 → 익스트림 → 에픽 던전 순이에요.</p>
       </div>

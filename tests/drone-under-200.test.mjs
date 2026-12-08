@@ -4,8 +4,9 @@ import test from "node:test";
 import { planDroneAlts } from "../lib/drone-alts.mjs";
 import { nextDroneLevel } from "../lib/drone-burning.mjs";
 import { planDroneContents } from "../lib/drone-contents.mjs";
-import { makeDroneTables, planDrones, simulateDroneCharacter } from "../lib/drone-planner.mjs";
+import { defaultMultiplierAt, droneExpAt, makeDroneTables, planDrones, simulateDroneCharacter } from "../lib/drone-planner.mjs";
 import { droneArcaneDailyRaw } from "../lib/drone-under-200.mjs";
+import { formatDroneCount } from "../lib/drone-view.mjs";
 import { createMainContext, itemConversionRequiredExperience } from "../lib/exp-tables.ts";
 
 const tables = makeDroneTables(itemConversionRequiredExperience);
@@ -18,16 +19,17 @@ function schedule(args, contents) {
   return planDroneContents({ droneInput, plan, contents, mainContext, today: "2026-12-16" });
 }
 
-test("추천 사냥터의 드론 경험치 8곳은 이름표와 녹화의 정수 EXP를 사용한다", () => {
-  for (const [level, mobLevel, raw] of [
-    [118, 138, 586_844], [127, 147, 788_583], [130, 150, 860_093], [146, 166, 1_584_548],
-    [153, 173, 1_959_267], [155, 175, 2_075_159], [164, 184, 2_795_923], [176, 196, 5_224_340], [188, 208, 10_426_302],
+test("실측 9점의 계산 EXP와 차이는 배율 조사 기록과 일치한다", () => {
+  const fit = defaultMultiplierAt(199);
+  assert.equal(fit, 85.846180);
+  for (const [mobLevel, raw, difference] of [
+    [138, 586_844, 0], [147, 788_583, 0], [150, 860_093, -1], [166, 1_584_548, 0],
+    [173, 1_959_267, 0], [175, 2_075_159, 0], [184, 2_795_923, 1], [196, 5_224_340, 0], [208, 10_426_302, -26],
   ]) {
-    const [row] = simulate({ level, drones: 1 }).rows;
-    assert.equal(row.mobLevel, mobLevel);
-    assert.equal(row.perDrone, raw);
-    assert.ok(row.fieldLabel);
+    assert.equal(droneExpAt(mobLevel, fit, tables), Math.floor(fit * tables.base(mobLevel)));
+    assert.equal(droneExpAt(mobLevel, fit, tables) - raw, difference, `Lv.${mobLevel}`);
   }
+  assert.equal(defaultMultiplierAt(208), 85.845967);
 });
 
 test("101부터 표가 비지 않고 추천이 없으면 같은 레벨, 직접 넣으면 표의 어림값을 쓴다", () => {
@@ -37,15 +39,39 @@ test("101부터 표가 비지 않고 추천이 없으면 같은 레벨, 직접 �
     assert.equal(tables.required(level), raw);
     if (level > 101) assert.ok(tables.base(level) > tables.base(level - 1));
   }
-  const all = simulate({ level: 101, targetLevel: 200 });
+  const all = simulate({ level: 101, targetLevel: 200, fields: [] });
   assert.equal(all.level, 200);
   assert.ok(all.used > 0);
   assert.equal(all.rows[0].mobLevel, 101);
   assert.equal(all.rows[0].approximate, true);
-  const [manual] = simulate({ level: 110, field: 125, drones: 1 }).rows;
+  const [manual] = simulate({ level: 110, field: 125, drones: 1, multiplier: 85.845967 }).rows;
   assert.equal(manual.mobLevel, 125);
   assert.equal(manual.perDrone, Math.floor(tables.base(125) * 85.845967));
   assert.equal(manual.approximate, true);
+});
+
+test("Lv.101~199는 10레벨마다 사냥터를 바꾸되 몬스터 Lv.199를 넘기지 않는다", () => {
+  for (const [level, mobLevel] of [[101, 120], [109, 120], [110, 130], [119, 130], [120, 140], [179, 190], [180, 199], [190, 199], [199, 199]]) {
+    const [row] = simulate({ level, drones: 1 }).rows;
+    assert.equal(row.mobLevel, mobLevel);
+    assert.equal(row.fieldLabel, null);
+    assert.equal(row.perDrone, Math.floor(tables.base(mobLevel) * 85.846180));
+  }
+  assert.equal(simulate({ level: 101, targetLevel: 200 }).used, 3305);
+  const [manual] = simulate({ level: 110, field: 125, drones: 1 }).rows;
+  assert.equal(manual.mobLevel, 125);
+  assert.equal(manual.perDrone, Math.floor(tables.base(125) * 85.846180));
+  const result = simulate({ level: 199, targetLevel: 201 });
+  assert.deepEqual(result.rows.map(row => [row.level, row.mobLevel]), [[199, 199], [200, 219]]);
+});
+
+test("드론 어림 마릿수는 1,000 미만 십 단위, 그 이상 백 단위로 표시한다", () => {
+  assert.equal(formatDroneCount(516, true), "약 520마리");
+  assert.equal(formatDroneCount(994, true), "약 990마리");
+  assert.equal(formatDroneCount(995, true), "약 1,000마리");
+  assert.equal(formatDroneCount(1049, true), "약 1,000마리");
+  assert.equal(formatDroneCount(1050, true), "약 1,100마리");
+  assert.equal(formatDroneCount(55_105), "55,105마리");
 });
 
 test("버닝 없음은 기존 Lv.200 결과와 같고, 각 버닝은 상한에서 멈춘다", () => {
@@ -54,6 +80,8 @@ test("버닝 없음은 기존 Lv.200 결과와 같고, 각 버닝은 상한에�
   assert.deepEqual(planDrones({ ...args, burning: "none" }), prior);
   assert.equal(prior.toTarget.used, 55_105);
   assert.equal(prior.all.level, 266);
+  assert.equal(simulate({ level: 200, targetLevel: 210 }).used, 1488);
+  assert.equal(simulate({ level: 200, targetLevel: 250, burning: "hyper" }).used, 10_086);
   assert.equal(nextDroneLevel(126, "to130"), 129);
   assert.equal(nextDroneLevel(129, "to130"), 130);
   assert.equal(nextDroneLevel(130, "to130"), 131);
@@ -80,7 +108,7 @@ test("부캐 합계와 남는 드론으로 위 캐릭터를 계산하고 부족�
   const alts = [{ level: 101, target: 140 }, { level: 120, target: 200, burning: "to130" }, { level: 200, target: 210 }];
   const mainInput = { level: 200, targetLevel: 210, percent: 0, tables };
   const enough = planDroneAlts({ alts, drones: 160_000, mainInput });
-  const expected = [simulate({ level: 101, targetLevel: 140 }).used, 2_636, simulate({ level: 200, targetLevel: 210 }).used];
+  const expected = [simulate({ level: 101, targetLevel: 140 }).used, 3_036, simulate({ level: 200, targetLevel: 210 }).used];
   assert.deepEqual(enough.rows.map(row => row.needed), expected);
   assert.equal(enough.total, expected.reduce((a, b) => a + b));
   assert.equal(enough.remaining, 160_000 - enough.total);

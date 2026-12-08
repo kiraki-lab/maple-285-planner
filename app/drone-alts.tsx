@@ -3,13 +3,12 @@ import { DRONE_BURNING } from "@/lib/drone-burning.mjs";
 import { DRONE_LEVEL_MAX, DRONE_LEVEL_MIN, DRONE_TARGET_MAX } from "@/lib/drone-data.mjs";
 import { planDroneAlts } from "@/lib/drone-alts.mjs";
 import { simulateDroneCharacter } from "@/lib/drone-planner.mjs";
-import { formatLevelPercent } from "@/lib/drone-view.mjs";
+import { DRONE_UNDER_200_NOTE, formatDroneCount, formatLevelPercent } from "@/lib/drone-view.mjs";
 
 export type AltInput = { id: number; level: string; target: string; burning: string };
 type MainInput = Parameters<typeof planDroneAlts>[0]["mainInput"];
 const union = [{ level: 140, grade: "S" }, { level: 200, grade: "SS" }, { level: 250, grade: "SSS" }];
-const number = (value: number) => value.toLocaleString("ko-KR");
-const droneCount = (value: number) => Number.isFinite(value) ? `${number(value)}마리` : "계산할 수 없어요";
+const droneCount = (value: number, approximate = false) => Number.isFinite(value) ? formatDroneCount(value, approximate) : "계산할 수 없어요";
 
 export function BurningSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   return <label className="field drone-burning" htmlFor={id}>
@@ -32,14 +31,16 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
   alts: AltInput[]; setAlts: Dispatch<SetStateAction<AltInput[]>>; drones: number; mainInput: MainInput;
 }) {
   const result = alts.length ? planDroneAlts({ alts, drones, mainInput }) : null;
+  const approximate = result?.rows.some(row => row.approximate);
   const set = (id: number, patch: Partial<AltInput>) => setAlts(current => current.map(row => row.id === id ? { ...row, ...patch } : row));
 
   return <details className="drone-more drone-alts">
     <summary>부캐에 나눠 쓰기</summary>
     <div className="drone-alts-body">
       <ul className="drone-alt-examples">{examples(mainInput.tables).map(example => <li key={example.level}>
-        Lv.{example.level} → {example.target} · {example.label} · 드론 약 {droneCount(example.used)}
+        Lv.{example.level} → {example.target} · {example.label} · 드론 {example.level < 200 ? droneCount(example.used, true) : `약 ${droneCount(example.used)}`}
       </li>)}</ul>
+      {approximate && Number(mainInput.level) >= 200 && <small>{DRONE_UNDER_200_NOTE}</small>}
       {alts.map((row, index) => {
         const { start, goal, needed, approximate } = result!.rows[index];
         return <fieldset key={row.id} className="drone-alt-row">
@@ -60,7 +61,7 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
             {union.map(({ level, grade }) => <button key={level} type="button" disabled={level <= start} className={level === goal ? "active" : ""}
               onClick={() => set(row.id, { target: String(level) })}>{level} {grade}</button>)}
           </div>
-          <div className="drone-alt-result"><strong>드론 {droneCount(needed)}{approximate && " · 어림"}</strong>
+          <div className="drone-alt-result"><strong>드론 {droneCount(needed, approximate)}</strong>
             <button type="button" className="drone-reset" aria-label={`부캐 ${index + 1} 빼기`} onClick={() => setAlts(current => current.filter(alt => alt.id !== row.id))}>빼기</button>
           </div>
         </fieldset>;
@@ -69,9 +70,9 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
         ...current, { id: Math.max(0, ...current.map(row => row.id)) + 1, level: "101", target: "140", burning: "none" },
       ])}>부캐 추가</button>
       {result && <div className="drone-alt-total" aria-live="polite">
-        <strong>부캐 합계 {droneCount(result.total)} · 남는 드론 {droneCount(result.remaining)}</strong>
+        <strong>부캐 합계 {droneCount(result.total, approximate)} · 남는 드론 {droneCount(result.remaining, approximate)}</strong>
         {result.firstShort && <p>{result.firstShort}번째 부캐부터 드론이 모자라요.</p>}
-        <p>남는 드론을 위 캐릭터에 쓰면 {formatLevelPercent(result.main.level, result.main.percent, result.main)}{result.main.rows.some(row => row.approximate && row.drones > 0) && " · 어림"}</p>
+        <p>남는 드론을 위 캐릭터에 쓰면 {formatLevelPercent(result.main.level, result.main.percent, result.main)}</p>
       </div>}
     </div>
   </details>;
