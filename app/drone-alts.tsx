@@ -1,26 +1,29 @@
 import type { Dispatch, SetStateAction } from "react";
-import { DRONE_BURNING } from "@/lib/drone-burning.mjs";
+import { DRONE_BURNING, normalizeDroneBurning } from "@/lib/drone-burning.mjs";
 import { DRONE_LEVEL_MAX, DRONE_LEVEL_MIN, DRONE_TARGET_MAX } from "@/lib/drone-data.mjs";
-import { planDroneAlts } from "@/lib/drone-alts.mjs";
+import { DRONE_ALT_MAX_MEMBERS, planDroneAlts } from "@/lib/drone-alts.mjs";
 import { simulateDroneCharacter } from "@/lib/drone-planner.mjs";
 import { DRONE_UNDER_200_NOTE, formatDroneCount, formatLevelPercent } from "@/lib/drone-view.mjs";
 
-export type AltInput = { id: number; level: string; target: string; burning: string };
+export type AltInput = { id: number; level: string; target: string; burning: string; members?: string };
 type MainInput = Parameters<typeof planDroneAlts>[0]["mainInput"];
 const union = [{ level: 140, grade: "S" }, { level: 200, grade: "SS" }, { level: 250, grade: "SSS" }];
 const droneCount = (value: number, approximate = false) => Number.isFinite(value) ? formatDroneCount(value, approximate) : "계산할 수 없어요";
 
-export function BurningSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function BurningSelect({ id, value, level, onChange }: { id: string; value: string; level: number; onChange: (value: string) => void }) {
+  const selected = normalizeDroneBurning(value);
+  const { cap } = DRONE_BURNING[selected];
   return <label className="field drone-burning" htmlFor={id}>
     <span>버닝</span>
-    <select id={id} value={value} onChange={event => onChange(event.target.value)}>
+    <select id={id} value={selected} onChange={event => onChange(event.target.value)}>
       {Object.entries(DRONE_BURNING).map(([key, rule]) => <option key={key} value={key}>{rule.label}</option>)}
     </select>
+    {selected !== "none" && level >= cap && <small>Lv.{cap}부터 효과가 없어요.</small>}
   </label>;
 }
 
 function examples(tables: MainInput["tables"]) {
-  const ranges = [[101, 140, "none"], [120, 200, "to130"], [200, 250, "hyper"]] as const;
+  const ranges = [[101, 140, "none"], [120, 200, "mega"], [200, 250, "hyper"]] as const;
   return ranges.map(([level, target, burning]) => {
     const result = simulateDroneCharacter({ level, targetLevel: target, burning, tables });
     return { level, target, label: DRONE_BURNING[burning].label, used: result.used };
@@ -42,7 +45,7 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
       </li>)}</ul>
       {approximate && Number(mainInput.level) >= 200 && <small>{DRONE_UNDER_200_NOTE}</small>}
       {alts.map((row, index) => {
-        const { start, goal, needed, approximate } = result!.rows[index];
+        const { start, goal, count, needed, approximate } = result!.rows[index];
         return <fieldset key={row.id} className="drone-alt-row">
           <legend>부캐 {index + 1}</legend>
           <label className="drone-field">
@@ -56,7 +59,12 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
               onChange={event => set(row.id, { target: event.target.value })} onBlur={() => set(row.id, { target: String(goal) })} /></div>
             {Number(row.target) <= start && <small>Lv.{goal}로 계산해요.</small>}
           </label>
-          <BurningSelect id={`drone-alt-${row.id}-burning`} value={row.burning} onChange={burning => set(row.id, { burning })} />
+          <BurningSelect id={`drone-alt-${row.id}-burning`} value={row.burning} level={start} onChange={burning => set(row.id, { burning })} />
+          <label className="drone-field">
+            <span>몇 명</span>
+            <div><input id={`drone-alt-${row.id}-members`} type="number" inputMode="numeric" min={1} max={DRONE_ALT_MAX_MEMBERS} step={1} value={row.members ?? "1"}
+              onChange={event => set(row.id, { members: event.target.value })} onBlur={() => set(row.id, { members: String(count) })} /><b>명</b></div>
+          </label>
           <div className="drone-presets" role="group" aria-label={`부캐 ${index + 1} 유니온 목표`}>
             {union.map(({ level, grade }) => <button key={level} type="button" disabled={level <= start} className={level === goal ? "active" : ""}
               onClick={() => set(row.id, { target: String(level) })}>{level} {grade}</button>)}
@@ -67,7 +75,7 @@ export default function DroneAlts({ alts, setAlts, drones, mainInput }: {
         </fieldset>;
       })}
       <button type="button" className="drone-reset" disabled={alts.length >= 6} onClick={() => setAlts(current => current.length >= 6 ? current : [
-        ...current, { id: Math.max(0, ...current.map(row => row.id)) + 1, level: "101", target: "140", burning: "none" },
+        ...current, { id: Math.max(0, ...current.map(row => row.id)) + 1, level: "101", target: "140", burning: "none", members: "1" },
       ])}>부캐 추가</button>
       {result && <div className="drone-alt-total" aria-live="polite">
         <strong>부캐 합계 {droneCount(result.total, approximate)} · 남는 드론 {droneCount(result.remaining, approximate)}</strong>

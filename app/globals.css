@@ -750,7 +750,7 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .drone-burning-setting p { margin: 0; color: #6d6878; font-size: 12px; }
 .drone-alts-body { display: grid; justify-items: start; gap: 10px; padding: 0 16px 16px; }
 .drone-alt-examples { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: #6d6878; font-size: 13px; }
-.drone-alt-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 10px; align-items: start; width: 100%; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--soft-line); border-radius: 10px; }
+.drone-alt-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) minmax(0, .8fr); gap: 10px; align-items: start; width: 100%; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--soft-line); border-radius: 10px; }
 .drone-alt-row legend { padding: 0 4px; font-size: 13px; font-weight: 800; }
 .drone-alt-row .drone-presets { grid-column: 1 / -1; }
 .drone-alt-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; }
@@ -758,7 +758,6 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .drone-alt-total p { margin: 0; }
 @media (max-width: 560px) {
   .drone-alt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .drone-alt-row .drone-burning { grid-column: 1 / -1; }
 }
 .drone-contents h3 { margin: 0 0 10px; font-size: 15px; font-weight: 900; }
 .drone-contents-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

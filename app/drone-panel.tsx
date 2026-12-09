@@ -182,7 +182,7 @@ export default function DronePanel() {
       </section>
 
       <div className="drone-burning-setting">
-        <BurningSelect id="drone-burning" value={input.burning} onChange={burning => set({ burning })} />
+        <BurningSelect id="drone-burning" value={input.burning} level={level} onChange={burning => set({ burning })} />
       </div>
       <DroneAlts alts={alts} setAlts={setAlts} drones={drones} mainInput={droneInput} />
 
