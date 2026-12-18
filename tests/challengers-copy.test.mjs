@@ -154,7 +154,7 @@ test("285 도달일, 미도달과 제외 항목은 한국 날짜와 경과일을
   assert.equal(copy.expMiss(284, 48), "시즌 안에 285는 어렵습니다. 3월 17일에 약 284레벨 48%");
   assert.equal(copy.expRow(270, "2026-12-20", 3), "270레벨 · 12월 20일(일) · 3일 뒤");
   assert.equal(copy.expEarly, LEVEL_MISSIONS[0].level + "레벨부터 계산합니다.");
-  assert.equal(copy.expMissing, "D.Va 사냥 이벤트(1월 20일까지)·VIP 버프·주간 보스 경험치는 넣지 않았습니다. 실제로는 이보다 빨라집니다.");
+  assert.equal(copy.expMissing, "D.Va 사냥 이벤트(1월 20일까지)와 VIP 버프는 넣지 않았습니다. 실제로는 이보다 빨라집니다.");
   assert.deepEqual(Object.values(copy.expTags), ["공지 확인", "게임 화면 확인", "계산식"]);
   assert.deepEqual(Object.values(copy.expItemNames), ["블루베리 농장 입장권", "상급 EXP 교환권", "VIP 사우나 이용권",
     "경험치 4배 쿠폰(30분)", "성장의 비약(200~269)", "성장의 비약(200~279)", "하이퍼 성장의 비약(284)"]);
