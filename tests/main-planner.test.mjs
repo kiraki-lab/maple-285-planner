@@ -164,13 +164,13 @@ test("두 대표 사례: 원본 아이템 정수로 바로잡아도 10월 보상
   const main = defaultMainInput("2026-10-09"); main.routine.huntHoursPerWeek=4; // 이전 주4시간 사례 보존
   const a = analyzeMain(main, real).best.summary;
   assert.equal(a.level, 290);
-  assert.ok(Math.abs(a.exp - 43.70262896305809) < 1e-9);
+  assert.ok(Math.abs(a.exp - 44.250828562598585) < 1e-9);
   assert.equal(a.stepsCleared, 40);
   Object.assign(main, { level: 286, exp: 68 }); main.plus.tier = "free";
   main.personal.mission = { ...main.personal.mission, stepsDone: 4, nextTarget: { level: 286, exp: 69.714 }, nextRewardPct: 1.888 };
   const b = analyzeMain(main, real).best.summary;
   assert.equal(b.level, 288);
-  assert.ok(Math.abs(b.exp - 29.542098105420344) < 1e-9);
+  assert.ok(Math.abs(b.exp - 30.59023919965694) < 1e-9);
   assert.equal(b.stepsCleared, 21);
 });
 
@@ -662,7 +662,7 @@ test("출석 보상은 PLUS가 끝난 10/22에도 쓰고 11/18까지만 쓴다",
     const r = simulateMain(x, real);
     const open = date !== "2026-11-19";
     assert.equal(r.sourceRaw.attendanceAdv || 0, open ? 5_548_914_000_000 : 0);
-    assert.equal(r.sourceRaw.attendanceSauna || 0, open ? 1_499_438_819_520 : 0);
+    assert.equal(r.sourceRaw.attendanceSauna || 0, open ? 3_311_260_902_400 : 0);
     assert.equal(r.sourceRaw.attendancePotion269 || 0, open ? 2_438_047_518_853 : 0);
     assert.equal(r.sourceRaw.attendancePotion279 || 0, open ? 16_657_228_589_191 : 0);
     assert.equal(r.sourceRaw.adv || 0, date === "2026-10-21" ? 924_819_000_000 : 0);
@@ -1875,7 +1875,7 @@ test("본섭280~283 간격과 레벨 경계 보상을 반영한 여덟 지정 �
   assert.ok(Math.abs(stepRewardRawForLevel(290,45)-482_062_073_932.8)<0.001);
 });
 
-test("부스터 추가 경험치를 제외하면 10/21까지 아홉 계산은 이전 경험치 내역과 같다", () => {
+test("부스터 추가 경험치를 제외한 10/21까지 아홉 계산에 12/17 사우나 정수를 적용한다", () => {
   const rows=JSON.parse(readFileSync(new URL('./pre-october-fixture.json',import.meta.url),'utf8'));
   for(const row of rows) {
     const x={...row.input,plusOctober:defaultMainInput().plusOctober,magnifiers:defaultMainInput().magnifiers};
@@ -1972,9 +1972,9 @@ test("개방 전 시작한 신규 보스는 10/23에 지급하고 다음 목요�
 
 test("285·287·290 지정의 9월 프라임과 10월 프라임 여섯 사례를 재현한다", () => {
   const expected=[
-    [285,'prime',288,56.74564887829283,35],[285,'free',288,57.41598608389788,35],
-    [287,'prime',290,4.764315091150343,35],[287,'free',290,5.039510577012354,35],
-    [290,'prime',291,66.8663442787621,34],[290,'free',291,67.02667910475223,34],
+    [285,'prime',288,57.77498274529932,35],[285,'free',288,58.43824288125889,35],
+    [287,'prime',290,5.317756990321228,35],[287,'free',290,5.583916057407925,35],
+    [290,'prime',291,67.35858070925798,34],[290,'free',291,67.51617391315212,34],
   ];
   for(const [level,tier,targetLevel,targetExp,steps] of expected) {
     const x=defaultMainInput('2026-09-17'); x.routine.huntHoursPerWeek=4;
@@ -2108,7 +2108,7 @@ test("9월 프리미엄의 10월 늦은 프라임 구매는 그날 지난 프라
 });
 
 test("285·287·290 지정의 9월 프리미엄·10/22 프라임 구매는 무료와 프라임 줄로 이어진다", () => {
-  for(const [level,targetLevel,targetExp,steps] of [[285,288,57.19367655862114,35],[287,290,4.9463662150724605,35],[290,291,66.94871381123271,34]]) {
+  for(const [level,targetLevel,targetExp,steps] of [[285,288,58.2269805107896,35],[287,290,5.53599108151936,35],[290,291,67.4391224936646,34]]) {
     const x=defaultMainInput('2026-09-17'); x.routine.huntHoursPerWeek=4;
     Object.assign(x,{level,exp:0});x.plus.tier='premium';
     x.personal.mission={mode:'model',designLevel:level,designExp:0,stepsDone:0};x.plusOctober.tier='prime';x.plusOctober.purchaseDate='2026-10-22';
@@ -2118,7 +2118,7 @@ test("285·287·290 지정의 9월 프리미엄·10/22 프라임 구매는 무�
   }
 });
 
-test("부스터가 없는 18사례는 게시본45d2861과 10/21까지 위치·단계·경험치 내역·재고가 같다", () => {
+test("부스터가 없는 18사례는 게시본45d2861 입력과 12/17 사우나로 10/21까지 위치·단계·경험치 내역·재고를 재현한다", () => {
   const fixture=JSON.parse(readFileSync(new URL('./booster-zero-fixture.json',import.meta.url),'utf8'));
   assert.equal(fixture.baseline,'45d2861');assert.equal(fixture.rows.length,18);
   for(const row of fixture.rows) {
@@ -2335,7 +2335,7 @@ test('몬파 아이콘의 지역은 날짜 시작/끝이 아니라 실제 지급
   }
 });
 
-test("옛 돋보기0~3개 입력은 하루1만마리 이상일 때 ca0ec4a의 마감 위치·단계·경험치를 유지한다", () => {
+test("옛 돋보기0~3개 입력은 하루1만마리 이상일 때 ca0ec4a 입력과 12/17 사우나로 마감 위치·단계·경험치를 재현한다", () => {
   const fixture=JSON.parse(readFileSync(new URL('./detective-legacy-fixture.json',import.meta.url),'utf8'));
   assert.equal(fixture.baseline,'ca0ec4a');assert.equal(fixture.rows.length,4);
   for(const row of fixture.rows){const r=simulateMain(row.input,createMainContext());assert.equal(r.level,row.expected.level);assert.ok(Math.abs(r.exp-row.expected.exp)<1e-8);assert.equal(r.mission.stepsCleared,row.expected.steps);
@@ -2356,7 +2356,7 @@ test("부스터와 일반 돋보기는 레벨 차 함수 없이 같은 레벨에
   const real=createMainContext();assert.equal(real.huntLevelFactor(0),1.2);assert.equal(real.huntRaw({level:288,fieldLevel:288}),48585899520);assert.equal(real.huntRaw({level:290,fieldLevel:288}),44537074560);
 });
 
-test("부스터·일반 돋보기0개인6사례는 db3bac6의 위치·단계·경험치 내역·재고가 같다", () => {
+test("부스터·일반 돋보기0개인6사례는 db3bac6 입력과 12/17 사우나로 위치·단계·경험치 내역·재고를 재현한다", () => {
   const f=JSON.parse(readFileSync(new URL('./no-booster-magnifier-fixture.json',import.meta.url),'utf8'));assert.equal(f.base,'db3bac6');assert.equal(f.rows.length,6);
   for(const row of f.rows){const r=simulateMain(row.input,createMainContext());for(const key of ['booster','attendanceBooster','compensationBooster','ordinaryMagnifier'])assert.equal(r.sourceRaw[key]||0,0);
     assert.deepEqual({level:r.level,exp:r.exp,steps:r.mission.stepsCleared,sourceRaw:r.sourceRaw,items:r.items},row.expected);

@@ -9,7 +9,7 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
-    "test": "pnpm run build && node --test tests/exp-tables.test.mjs tests/main-planner.test.mjs tests/site.test.mjs tests/haru-reproduction.test.mjs tests/drone-planner.test.mjs tests/drone-contents.test.mjs tests/drone-under-200.test.mjs",
+    "test": "pnpm run build && node --test tests/exp-tables.test.mjs tests/exp-blueberry.test.mjs tests/main-planner.test.mjs tests/site.test.mjs tests/haru-reproduction.test.mjs tests/drone-planner.test.mjs tests/drone-contents.test.mjs tests/drone-under-200.test.mjs tests/challengers-data.test.mjs tests/challengers-copy.test.mjs tests/challengers-score.test.mjs tests/challengers-calendar.test.mjs tests/challengers-growth.test.mjs tests/challengers-exp-plan.test.mjs tests/challengers-saved.test.mjs tests/challengers-site.test.mjs",
     "test:haru": "node --test tests/haru-reproduction.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"

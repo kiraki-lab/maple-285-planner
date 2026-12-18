@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import efficiencyFixture from "./exp-efficiency-fixture.json" with { type: "json" };
+import haruDecember from "./fixtures/haru-exp-2026-12-17.json" with { type: "json" };
 import haruCrosscheck from "../docs/research/haru1sojae-crosscheck-2026-10-25.json" with { type: "json" };
 import dopingSource from '../docs/research/doping-breakeven-source-2026-10-25.json' with {type:'json'};
 import { compareExpEfficiency, efficiencyDefaults } from "../lib/exp-efficiency.mjs";
@@ -55,14 +56,15 @@ import {
 } from "../lib/personal-data.mjs";
 import { bossCommunityPreset, bossEntry, bossLabel, bossPreset, bossRaw, couponRawForLevel, flameModelRaw, mobBaseExp } from "../lib/main-planner.mjs";
 
-test("10/25 공개 청크 정수와 전 레벨 아이템·몬파·최선 던전을 대조한다", () => {
+test("10/25 공개 청크와 12/17 블루베리·사우나 정수로 전 레벨 아이템·몬파·최선 던전을 대조한다", () => {
   const { tables } = haruCrosscheck;
   const ctx = createMainContext();
   for (let level = 260; level <= 299; level += 1) {
     assert.equal(MOB_BASE_EXP[level], tables.n.value[level]);
     assert.equal(ctx.reqRaw(level), tables.eo.value[level].required, `${level} 정본 필요 EXP`);
-    for (const [type, key] of [["sauna", "l"], ["adv", "c"], ["blue", "eQ"]]) {
-      assert.equal(ctx.itemRaw(type, level), tables[key].value[level], `${level} ${type}`);
+    assert.equal(ctx.itemRaw("adv", level), tables.c.value[level], `${level} adv`);
+    for (const type of ["sauna", "blue"]) {
+      assert.equal(ctx.itemRaw(type, level), haruDecember[type][level], `${level} ${type}`);
     }
     assert.equal(couponRawForLevel(level), tables.o.value[level]);
     const zone = tables.Z.value[Math.floor((level - 260) / 5)].name;
@@ -79,7 +81,7 @@ test("10/25 공개 청크 정수와 전 레벨 아이템·몬파·최선 던전�
       assert.equal(ctx.itemRaw("crimson", level), tables.i.value[level]);
     }
     if (WEEKLY_CONTENT_RAW[level]) {
-      assert.equal(WEEKLY_CONTENT_RAW[level].sauna, tables.l.value[level]);
+      assert.equal(WEEKLY_CONTENT_RAW[level].sauna, haruDecember.sauna[level]);
       assert.equal(WEEKLY_CONTENT_RAW[level].epic, tables[dungeon].value[level].stage0);
     }
     if (POST_290_EFFICIENCY_RAW[level]) {
@@ -148,15 +150,15 @@ test("285~290 정수 경험치 표와 몬파·주간 상수를 그대로 쓴다"
   assert.equal(WEEKLY_CONTENT_RAW[290].adv1000, 1_078_497_000_000);
 });
 
-test("보유 아이템을 경험치로 환산하는 값이 메이플스카우터 대조값과 맞는다", () => {
+test("보유 아이템을 경험치로 환산하는 값이 메이플스카우터 및 12/17 블루베리 대조값과 맞는다", () => {
   const rounded = value => Number(value.toFixed(2));
   assert.equal(rounded(itemConversionPercent("mech", 285)), 5.17);
-  assert.equal(rounded(itemConversionPercent("blue", 285)), 2.19);
+  assert.equal(rounded(itemConversionPercent("blue", 285)), 2.59);
   assert.equal(rounded(itemConversionPercent("potion279", 285)), 16.74);
   assert.equal(Math.round(itemConversionRawExperience("adv", 285) * 1000), 914_168_000_000);
   assert.equal(rounded(itemConversionPercent("adv", 285, 1000)), 0.92);
   assert.equal(rounded(itemConversionPercent("mech", 280)), 9.71);
-  assert.equal(rounded(itemConversionPercent("blue", 280)), 6.48);
+  assert.equal(rounded(itemConversionPercent("blue", 280)), 7.28);
   assert.equal(rounded(itemConversionPercent("potion279", 260)), 100);
   assert.equal(rounded(itemConversionPercent("potion279", 280)), 49.5);
 
@@ -405,12 +407,12 @@ test("사냥 30분 순수 경험치와 VIP 부스터가 하루1소재 식과 같
 });
 
 test("296~299 원본 정수 표: 필요 경험치·농장·사우나·상급 EXP·아우룸 레기스", () => {
-  // 2026-10-10 공개 청크에서 직접 옮긴 값. 필요 경험치는 메이플 AI, 나머지는 하루1소재.
+  // 2026-10-10 공개 청크에서 직접 옮긴 값. 필요 경험치는 메이플 AI, 나머지는 하루1소재. 블루베리·사우나는 12/17 배포본.
   const rows = [
-    [296, 957_443_445_750_765n, 520_929_657_600, 7_841_362_214_400, 8_444_543_923_200, 2_591_100_000_000],
-    [297, 1_053_187_790_325_840n, 527_234_496_000, 7_936_266_624_000, 8_546_748_672_000, 2_622_300_000_000],
-    [298, 1_158_506_569_358_420n, 532_849_680_000, 8_020_789_920_000, 8_637_773_760_000, 2_650_500_000_000],
-    [299, 1_737_759_854_037_630n, 539_191_363_200, 8_116_248_940_800, 8_740_575_782_400, 2_682_000_000_000],
+    [296, 957_443_445_750_765n, 1_150_386_327_200, 7_841_362_214_400, 8_444_543_923_200, 2_591_100_000_000],
+    [297, 1_053_187_790_325_840n, 1_164_309_512_000, 7_936_266_624_000, 8_546_748_672_000, 2_622_300_000_000],
+    [298, 1_158_506_569_358_420n, 1_176_709_710_000, 8_020_789_920_000, 8_637_773_760_000, 2_650_500_000_000],
+    [299, 1_737_759_854_037_630n, 1_190_714_260_400, 8_116_248_940_800, 8_740_575_782_400, 2_682_000_000_000],
   ];
   const real = createMainContext();
   for (const [level, required, sauna, mech, crimson, epic] of rows) {
@@ -418,7 +420,7 @@ test("296~299 원본 정수 표: 필요 경험치·농장·사우나·상급 EXP
     assert.equal(itemConversionRawExperience("sauna", level), sauna);
     assert.equal(itemConversionRawExperience("mech", level), mech);
     assert.equal(itemConversionRawExperience("crimson", level), crimson);
-    assert.equal(itemConversionRawExperience("blue", level), 2_180_965_564_800);
+    assert.equal(itemConversionRawExperience("blue", level), 2_576_257_358_400);
     assert.equal(itemConversionRawExperience("adv", level), 1_078_497_000);
     assert.equal(itemConversionRawExperience("potion269", level), 2_438_047_518_853);
     assert.equal(itemConversionRawExperience("potion279", level), 16_657_228_589_191);
@@ -429,13 +431,13 @@ test("296~299 원본 정수 표: 필요 경험치·농장·사우나·상급 EXP
   assert.equal(REQUIRED_EXP[299], REQUIRED_EXP[298] * 3n / 2n);
 });
 
-test("메이플로드 296~299 응답의 %와 콘텐츠·아이템 값이 소수 넷째 자리까지 같다", () => {
+test("296~299 콘텐츠·아이템은 메이플로드와 12/17 하루1소재(사우나·블루베리) 기준 소수 넷째 자리까지 같다", () => {
   const real = createMainContext();
   const api = [
-    [296, 0.1338, 0.2706, 0.0387, 0.0331, 0.0544, 0.1126, 0.2278, 0.819, 0.882, 0.2546, 1.7398],
-    [297, 0.1216, 0.2490, 0.0352, 0.0301, 0.0501, 0.1024, 0.2071, 0.7535, 0.8115, 0.2315, 1.5816],
-    [298, 0.1106, 0.2288, 0.0320, 0.0274, 0.0460, 0.0931, 0.1883, 0.6923, 0.7456, 0.2104, 1.4378],
-    [299, 0.0737, 0.1543, 0.0213, 0.0182, 0.0310, 0.0621, 0.1255, 0.4671, 0.5030, 0.1403, 0.9585],
+    [296, 0.1338, 0.2706, 0.0387, 0.0331, 0.1202, 0.1126, 0.2691, 0.819, 0.882, 0.2546, 1.7398],
+    [297, 0.1216, 0.2490, 0.0352, 0.0301, 0.1106, 0.1024, 0.2446, 0.7535, 0.8115, 0.2315, 1.5816],
+    [298, 0.1106, 0.2288, 0.0320, 0.0274, 0.1016, 0.0931, 0.2224, 0.6923, 0.7456, 0.2104, 1.4378],
+    [299, 0.0737, 0.1543, 0.0213, 0.0182, 0.0685, 0.0621, 0.1483, 0.4671, 0.5030, 0.1403, 0.9585],
   ];
   for (const [level, ...expected] of api) {
     const weekly = real.weeklyRaw({ level, epicMult: 1 });
@@ -460,12 +462,12 @@ test("299 사냥은 299 몬스터를 쓰고 아이템 환산은 300에서 멈춘
 
 
 test("퍼센트 역산 없이 원본 정수를 쓴다: 280·286·288·293 아이템", () => {
-  // 하루1소재 i/eY/eG/l/c에서 손으로 옮긴 정수. 계산 함수/배수를 기대값으로 가져오지 않는다.
+  // 하루1소재 원표 정수. 블루베리·사우나는 12/17 i/l. 계산 함수/배수를 기대값으로 가져오지 않는다.
   for (const [level, mech, crimson, blue, sauna, adv] of [
-    [280, 3_265_600_060_800, 5_079_822_316_800, 2_180_965_564_800, 313_365_646_080, 773_107_000],
-    [286, 5_208_577_228_800, 6_076_673_433_600, 2_180_965_564_800, 374_859_704_880, 924_819_000],
-    [288, 5_344_448_947_200, 6_235_190_438_400, 2_180_965_564_800, 384_638_351_040, 948_944_000],
-    [293, 6_821_411_625_600, 7_346_135_596_800, 2_180_965_564_800, 453_170_678_400, 1_078_497_000],
+    [280, 3_265_600_060_800, 5_079_822_316_800, 2_449_200_045_600, 692_015_837_800, 773_107_000],
+    [286, 5_208_577_228_800, 6_076_673_433_600, 2_576_257_358_400, 827_815_225_600, 924_819_000],
+    [288, 5_344_448_947_200, 6_235_190_438_400, 2_576_257_358_400, 849_409_736_400, 948_944_000],
+    [293, 6_821_411_625_600, 7_346_135_596_800, 2_576_257_358_400, 1_000_751_967_800, 1_078_497_000],
   ]) {
     assert.equal(itemConversionRawExperience("mech", level), mech);
     assert.equal(itemConversionRawExperience("crimson", level), crimson);

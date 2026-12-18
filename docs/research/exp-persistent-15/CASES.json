@@ -1,0 +1,334 @@
+[
+  {
+    "enabled": false,
+    "input": {
+      "current": {
+        "date": "2026-12-17",
+        "level": 262,
+        "exp": 0
+      },
+      "routine": {
+        "huntHalfHours": 4,
+        "huntPctPer30": 2,
+        "parkRuns": 7,
+        "saunaHoursPerWeek": 0,
+        "daily": {
+          "grandis": false
+        },
+        "weekly": {
+          "epicDungeon": false,
+          "extremePark": false,
+          "bosses": []
+        }
+      },
+      "events": {
+        "snowRush": false,
+        "passBoosters": false
+      },
+      "pass": {
+        "level": 0,
+        "expPass": true,
+        "pointsPerWeek": 500
+      },
+      "burning": true,
+      "toggles": {
+        "challengersBonus": true
+      },
+      "owned": {}
+    },
+    "reachBy285": {
+      "date": "2027-02-26",
+      "days": 72
+    },
+    "day7": {
+      "date": "2026-12-23",
+      "level": 270,
+      "exp": 1635445088208,
+      "percent": 30.216
+    },
+    "day14": {
+      "date": "2026-12-30",
+      "level": 274,
+      "exp": 1483804830250,
+      "percent": 26.345
+    },
+    "previous": {
+      "date": "2027-02-25",
+      "level": 282,
+      "exp": 40407793155063,
+      "percent": 99.249
+    },
+    "arrival": {
+      "date": "2027-02-26",
+      "level": 285,
+      "exp": 1018148961208,
+      "percent": 1.023
+    },
+    "bottleneck": "park",
+    "itemCountsToArrival": {
+      "booster": 0,
+      "frozenCrystal": 0,
+      "frigidCrystal": 0
+    },
+    "totalsToArrival": {
+      "hunt": 18150757588505,
+      "park": 48462671137170,
+      "blueberry": 51821415360000,
+      "adv": 5481700480000,
+      "sauna": 4035744353080,
+      "hyperPotion": 49263453722414
+    }
+  },
+  {
+    "enabled": true,
+    "input": {
+      "current": {
+        "date": "2026-12-17",
+        "level": 262,
+        "exp": 0
+      },
+      "routine": {
+        "huntHalfHours": 4,
+        "huntPctPer30": 2,
+        "parkRuns": 7,
+        "saunaHoursPerWeek": 0,
+        "daily": {
+          "grandis": true
+        },
+        "weekly": {
+          "epicDungeon": true,
+          "extremePark": false,
+          "bosses": []
+        }
+      },
+      "events": {
+        "snowRush": true,
+        "passBoosters": true
+      },
+      "pass": {
+        "level": 0,
+        "expPass": true,
+        "pointsPerWeek": 500
+      },
+      "burning": true,
+      "toggles": {
+        "challengersBonus": true
+      },
+      "owned": {}
+    },
+    "reachBy285": {
+      "date": "2027-02-07",
+      "days": 53
+    },
+    "day7": {
+      "date": "2026-12-23",
+      "level": 270,
+      "exp": 3275277913482,
+      "percent": 60.514
+    },
+    "day14": {
+      "date": "2026-12-30",
+      "level": 274,
+      "exp": 4983065006708,
+      "percent": 88.474
+    },
+    "previous": {
+      "date": "2027-02-06",
+      "level": 282,
+      "exp": 40528426987697,
+      "percent": 99.545
+    },
+    "arrival": {
+      "date": "2027-02-07",
+      "level": 285,
+      "exp": 1919801272329,
+      "percent": 1.929
+    },
+    "bottleneck": "park",
+    "itemCountsToArrival": {
+      "booster": 30,
+      "frozenCrystal": 80,
+      "frigidCrystal": 8
+    },
+    "totalsToArrival": {
+      "hunt": 13054642368789,
+      "park": 34872102135720,
+      "blueberry": 53483658544800,
+      "adv": 5622254400000,
+      "sauna": 4071132926385,
+      "frigidCrystal": 3608914720000,
+      "frozenCrystal": 862268138400,
+      "booster": 307753113700,
+      "grandis": 6586264882082,
+      "epicDungeon": 6384950000000,
+      "hyperPotion": 49263453722414
+    }
+  },
+  {
+    "enabled": false,
+    "input": {
+      "current": {
+        "date": "2026-12-17",
+        "level": 262,
+        "exp": 0
+      },
+      "routine": {
+        "huntHalfHours": 4,
+        "huntPctPer30": 2,
+        "parkRuns": 7,
+        "saunaHoursPerWeek": 48,
+        "daily": {
+          "grandis": false
+        },
+        "weekly": {
+          "epicDungeon": false,
+          "extremePark": false,
+          "bosses": []
+        }
+      },
+      "events": {
+        "snowRush": false,
+        "passBoosters": false
+      },
+      "pass": {
+        "level": 0,
+        "expPass": true,
+        "pointsPerWeek": 500
+      },
+      "burning": true,
+      "toggles": {
+        "challengersBonus": true
+      },
+      "owned": {}
+    },
+    "reachBy285": {
+      "date": "2027-01-05",
+      "days": 20
+    },
+    "day7": {
+      "date": "2026-12-23",
+      "level": 276,
+      "exp": 11180144288250,
+      "percent": 89.335
+    },
+    "day14": {
+      "date": "2026-12-30",
+      "level": 280,
+      "exp": 30808720868432,
+      "percent": 91.563
+    },
+    "previous": {
+      "date": "2027-01-04",
+      "level": 282,
+      "exp": 36000015458389,
+      "percent": 88.423
+    },
+    "arrival": {
+      "date": "2027-01-05",
+      "level": 285,
+      "exp": 1366108669665,
+      "percent": 1.373
+    },
+    "bottleneck": "saunaBought",
+    "itemCountsToArrival": {
+      "booster": 0,
+      "frozenCrystal": 0,
+      "frigidCrystal": 0
+    },
+    "totalsToArrival": {
+      "hunt": 4905223127384,
+      "park": 13018485969720,
+      "blueberry": 19674909460800,
+      "adv": 1883514000000,
+      "sauna": 2010193458880,
+      "hyperPotion": 49263453722414,
+      "saunaBought": 86807922610428
+    }
+  },
+  {
+    "enabled": true,
+    "input": {
+      "current": {
+        "date": "2026-12-17",
+        "level": 262,
+        "exp": 0
+      },
+      "routine": {
+        "huntHalfHours": 4,
+        "huntPctPer30": 2,
+        "parkRuns": 7,
+        "saunaHoursPerWeek": 48,
+        "daily": {
+          "grandis": true
+        },
+        "weekly": {
+          "epicDungeon": true,
+          "extremePark": false,
+          "bosses": []
+        }
+      },
+      "events": {
+        "snowRush": true,
+        "passBoosters": true
+      },
+      "pass": {
+        "level": 0,
+        "expPass": true,
+        "pointsPerWeek": 500
+      },
+      "burning": true,
+      "toggles": {
+        "challengersBonus": true
+      },
+      "owned": {}
+    },
+    "reachBy285": {
+      "date": "2027-01-04",
+      "days": 19
+    },
+    "day7": {
+      "date": "2026-12-23",
+      "level": 278,
+      "exp": 419623572048,
+      "percent": 2.771
+    },
+    "day14": {
+      "date": "2026-12-30",
+      "level": 282,
+      "exp": 1632967098696,
+      "percent": 4.011
+    },
+    "previous": {
+      "date": "2027-01-03",
+      "level": 282,
+      "exp": 36955255465083,
+      "percent": 90.769
+    },
+    "arrival": {
+      "date": "2027-01-04",
+      "level": 285,
+      "exp": 2616742999819,
+      "percent": 2.63
+    },
+    "bottleneck": "saunaBought",
+    "itemCountsToArrival": {
+      "booster": 15,
+      "frozenCrystal": 30,
+      "frigidCrystal": 3
+    },
+    "totalsToArrival": {
+      "hunt": 4637885943100,
+      "park": 12268057745720,
+      "blueberry": 19831984207200,
+      "adv": 1941296000000,
+      "sauna": 2041585556600,
+      "frigidCrystal": 1264323080000,
+      "frozenCrystal": 300276731500,
+      "booster": 150138365750,
+      "grandis": 2306029286775,
+      "epicDungeon": 2019100000000,
+      "hyperPotion": 49263453722414,
+      "saunaBought": 82790206040721
+    }
+  }
+]

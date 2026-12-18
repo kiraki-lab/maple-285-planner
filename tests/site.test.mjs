@@ -211,7 +211,8 @@ test("서버 렌더 첫 화면(/)은 블루 아카이브 드론 탭이고 200→
   assert.match(html, /id="drone-field-level"/);
   assert.match(html, /aria-selected="true"[^>]*><b>블루 아카이브 드론<\/b>|<b>블루 아카이브 드론<\/b>/);
   // 화면에 내부 작업 용어·출처 각주가 없다.
-  assert.doesNotMatch(html, /위컴알|WZ|나무위키|하루1소재|커뮤니티 표|단일 근거|실측|조사|블로그|인벤/);
+  // 번들 파일 이름의 해시(예: home-CWZ4UycC.js)가 우연히 글자 조합과 겹쳐도 실패하지 않게 자산 경로는 뺀다.
+  assert.doesNotMatch(html.replace(/\/assets\/[^"'\s>]+/g, ""), /위컴알|WZ|나무위키|하루1소재|커뮤니티 표|단일 근거|실측|조사|블로그|인벤/);
 });
 
 test("서버는 /personal과 /personal/을 제공하지 않고 보관한 화면은 고정 날짜로 렌더된다", async () => {

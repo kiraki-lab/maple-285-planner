@@ -17,17 +17,73 @@ export type ItemConversionResult = {
 
 type PlusReward = { deferMech: boolean; crimson: number; adv: number; sauna: number; coupon4x: number; booster: number };
 
+// 본섭 공지 819 (12/17) “캐릭터 레벨이 285레벨 이상인 경우, 284레벨과 동일한 양의 경험치를 획득합니다.”
+// 추가 경험치 효과 없음. 하루1소재 12/17 변경 기록에 따라 260~269도 270 이상과 같은 마릿수 (260~269 대표 녹화 실측 대조 대기).
+export const BLUEBERRY_MOBS = 712_800;
+export const blueberryRawForLevel = (level: number) =>
+  BLUEBERRY_MOBS * (MOB_BASE_EXP as Record<number, number>)[Math.min(level, 284)];
+
+// 하루1소재 12/17 배포본 3tf0xb6d29n8v.js의 l (VIP 사우나 1시간). 공지 819의 약 2.2배를 곱하지 않고 정수 원표를 쓴다.
+// 상급 EXP 1장은 10/25 배포본 22q2t3v1bf7hj.js의 c.
+const EXACT_ITEM_RAW: Record<number, { sauna: number; adv: number }> = {
+  260: { sauna: 347_507_845_400, adv: 388_229_000 },
+  261: { sauna: 352_508_406_000, adv: 393_816_000 },
+  262: { sauna: 357_517_022_600, adv: 399_411_000 },
+  263: { sauna: 362_560_884_200, adv: 405_046_000 },
+  264: { sauna: 368_241_572_600, adv: 411_393_000 },
+  265: { sauna: 414_274_563_600, adv: 462_820_000 },
+  266: { sauna: 419_963_106_600, adv: 469_175_000 },
+  267: { sauna: 425_673_400_800, adv: 475_554_000 },
+  268: { sauna: 432_123_034_400, adv: 482_760_000 },
+  269: { sauna: 437_898_783_600, adv: 489_212_000 },
+  270: { sauna: 492_466_703_800, adv: 550_174_000 },
+  271: { sauna: 499_741_271_800, adv: 558_301_000 },
+  272: { sauna: 506_245_887_600, adv: 565_568_000 },
+  273: { sauna: 512_794_408_600, adv: 572_884_000 },
+  274: { sauna: 520_197_268_400, adv: 581_154_000 },
+  275: { sauna: 584_669_033_600, adv: 653_181_000 },
+  276: { sauna: 592_038_662_400, adv: 661_414_000 },
+  277: { sauna: 600_375_414_000, adv: 670_728_000 },
+  278: { sauna: 607_822_783_200, adv: 679_048_000 },
+  279: { sauna: 616_226_802_400, adv: 688_437_000 },
+  280: { sauna: 692_015_837_800, adv: 773_107_000 },
+  281: { sauna: 701_458_879_600, adv: 783_656_000 },
+  282: { sauna: 709_888_275_200, adv: 793_073_000 },
+  283: { sauna: 719_402_814_000, adv: 803_703_000 },
+  284: { sauna: 727_915_589_200, adv: 813_213_000 },
+  285: { sauna: 818_281_151_000, adv: 914_168_000 },
+  286: { sauna: 827_815_225_600, adv: 924_819_000 },
+  287: { sauna: 838_579_451_400, adv: 936_844_000 },
+  288: { sauna: 849_409_736_400, adv: 948_944_000 },
+  289: { sauna: 859_069_484_600, adv: 959_736_000 },
+  290: { sauna: 965_374_245_200, adv: 1_078_497_000 },
+  291: { sauna: 976_188_216_800, adv: 1_078_497_000 },
+  292: { sauna: 988_433_336_800, adv: 1_078_497_000 },
+  293: { sauna: 1_000_751_967_800, adv: 1_078_497_000 },
+  294: { sauna: 1_011_731_087_400, adv: 1_078_497_000 },
+  295: { sauna: 1_136_544_508_000, adv: 1_078_497_000 },
+  296: { sauna: 1_150_386_327_200, adv: 1_078_497_000 },
+  297: { sauna: 1_164_309_512_000, adv: 1_078_497_000 },
+  298: { sauna: 1_176_709_710_000, adv: 1_078_497_000 },
+  299: { sauna: 1_190_714_260_400, adv: 1_078_497_000 },
+};
+
+const blueberryAndSaunaPercent = (level: number, required: number) => ({
+  blue: blueberryRawForLevel(level) / required * 100,
+  sauna: EXACT_ITEM_RAW[level].sauna / required * 100,
+});
+
 export const efficiency: Record<number, Record<string, number>> = {
-  280: { grandis: 0.3857, mp7: 2.2302, extreme: 2.604, epic: 3.0885, adv100: 0.22977, sauna: 0.9313, blue: 6.4818, mech: 9.7053 },
-  281: { grandis: 0.3507, mp7: 2.0272, extreme: 2.3996, epic: 2.8461, adv100: 0.21173, sauna: 0.8582, blue: 5.8925, mech: 8.9434 },
-  282: { grandis: 0.3188, mp7: 1.8431, extreme: 2.2077, epic: 2.6183, adv100: 0.19479, sauna: 0.7896, blue: 5.3568, mech: 8.2281 },
-  283: { grandis: 0.2898, mp7: 1.6758, extreme: 2.0339, epic: 2.412, adv100: 0.17946, sauna: 0.7274, blue: 4.8699, mech: 7.5803 },
-  284: { grandis: 0.2635, mp7: 1.5232, extreme: 1.8708, epic: 2.2187, adv100: 0.16507, sauna: 0.6691, blue: 4.4271, mech: 6.9727 },
-  285: { grandis: 0.176289, mp7: 1.097479, extreme: 1.041135, epic: 1.234826, adv100: 0.091865, sauna: 0.372361, blue: 2.1917, mech: 5.1738 },
-  286: { grandis: 0.160261, mp7: 0.997699, extreme: 0.957506, epic: 1.135514, adv100: 0.084485, sauna: 0.342455, blue: 1.9924, mech: 4.758 },
-  287: { grandis: 0.145693, mp7: 0.907005, extreme: 0.881783, epic: 1.045763, adv100: 0.077804, sauna: 0.315365, blue: 1.8113, mech: 4.382 },
-  288: { grandis: 0.132448, mp7: 0.824550, extreme: 0.811982, epic: 0.962927, adv100: 0.071645, sauna: 0.290402, blue: 1.6466, mech: 4.035 },
-  289: { grandis: 0.120408, mp7: 0.749593, extreme: 0.746554, epic: 0.885408, adv100: 0.065873, sauna: 0.266999, blue: 1.4969, mech: 3.710 },
+  280: { grandis: 0.3857, mp7: 2.2302, extreme: 2.604, epic: 3.0885, adv100: 0.22977, mech: 9.7053 },
+  281: { grandis: 0.3507, mp7: 2.0272, extreme: 2.3996, epic: 2.8461, adv100: 0.21173, mech: 8.9434 },
+  282: { grandis: 0.3188, mp7: 1.8431, extreme: 2.2077, epic: 2.6183, adv100: 0.19479, mech: 8.2281 },
+  283: { grandis: 0.2898, mp7: 1.6758, extreme: 2.0339, epic: 2.412, adv100: 0.17946, mech: 7.5803 },
+  284: { grandis: 0.2635, mp7: 1.5232, extreme: 1.8708, epic: 2.2187, adv100: 0.16507, mech: 6.9727 },
+  285: { grandis: 0.176289, mp7: 1.097479, extreme: 1.041135, epic: 1.234826, adv100: 0.091865, mech: 5.1738 },
+  286: { grandis: 0.160261, mp7: 0.997699, extreme: 0.957506, epic: 1.135514, adv100: 0.084485, mech: 4.758 },
+  287: { grandis: 0.145693, mp7: 0.907005, extreme: 0.881783, epic: 1.045763, adv100: 0.077804, mech: 4.382 },
+  288: { grandis: 0.132448, mp7: 0.824550, extreme: 0.811982, epic: 0.962927, adv100: 0.071645, mech: 4.035 },
+  289: { grandis: 0.120408, mp7: 0.749593, extreme: 0.746554, epic: 0.885408, adv100: 0.065873, mech: 3.710 },
 };
 
 // 크림슨 메카베리 농장은 전 구간 동렙몹 1,478,400마리 고정이다 (하루1소재).
@@ -73,12 +129,12 @@ const GEARDRAK_MONSTER_PARK_PER_RUN = 316_934_208_200;
 // https://mapleroad.kr/lib/exp_calculator?level=299&exp=0&flag_arcane=0&flag_grandis=0&flag_monster_park=0&flag_epic_dungeon=0&flag_add_exp=0
 // (각 레벨로 조회). 일퀘 전 지역 합계 370,429,319,424; API는 %만 공개하므로 정수 정밀도를 증명하지 않는다.
 export const WEEKLY_CONTENT_RAW: Record<number, { extreme: number; epic: number; sauna: number; adv1000: number }> = {
-  285: { extreme: 1_036_056_075_000, epic: 1_228_800_000_000, sauna: 370_542_388_320, adv1000: 914_168_000_000 },
-  286: { extreme: 1_048_127_520_000, epic: 1_243_000_000_000, sauna: 374_859_704_880, adv1000: 924_819_000_000 },
-  287: { extreme: 1_061_756_505_000, epic: 1_259_200_000_000, sauna: 379_734_071_040, adv1000: 936_844_000_000 },
-  288: { extreme: 1_075_469_130_000, epic: 1_275_400_000_000, sauna: 384_638_351_040, adv1000: 948_944_000_000 },
-  289: { extreme: 1_087_699_695_000, epic: 1_290_000_000_000, sauna: 389_012_576_400, adv1000: 959_736_000_000 },
-  290: { extreme: 1_222_296_090_000, epic: 2_174_400_000_000, sauna: 437_150_578_320, adv1000: 1_078_497_000_000 },
+  285: { extreme: 1_036_056_075_000, epic: 1_228_800_000_000, sauna: EXACT_ITEM_RAW[285].sauna, adv1000: 914_168_000_000 },
+  286: { extreme: 1_048_127_520_000, epic: 1_243_000_000_000, sauna: EXACT_ITEM_RAW[286].sauna, adv1000: 924_819_000_000 },
+  287: { extreme: 1_061_756_505_000, epic: 1_259_200_000_000, sauna: EXACT_ITEM_RAW[287].sauna, adv1000: 936_844_000_000 },
+  288: { extreme: 1_075_469_130_000, epic: 1_275_400_000_000, sauna: EXACT_ITEM_RAW[288].sauna, adv1000: 948_944_000_000 },
+  289: { extreme: 1_087_699_695_000, epic: 1_290_000_000_000, sauna: EXACT_ITEM_RAW[289].sauna, adv1000: 959_736_000_000 },
+  290: { extreme: 1_222_296_090_000, epic: 2_174_400_000_000, sauna: EXACT_ITEM_RAW[290].sauna, adv1000: 1_078_497_000_000 },
 };
 // 에픽 던전 1배 기준 경험치(하루1소재 에픽던전 표 stage0, 하이마운틴 환산).
 // 최선 던전 배수: 260~269 ×1, 270~279 ×1.5, 280~289 ×2, 290~299 ×3.
@@ -133,6 +189,9 @@ export const grandisDailyRawForLevel = (level: number, carcionActive = true) => 
   + (level >= 285 && carcionActive ? GRANDIS_DAILY_CARCION : 0)
   + (level >= 290 ? GRANDIS_DAILY_TALLAHART : 0)
   + (level >= 295 ? GRANDIS_DAILY_GEARDRAK : 0);
+for (let level = 280; level <= 284; level++) {
+  Object.assign(efficiency[level], blueberryAndSaunaPercent(level, Number(REQUIRED_EXP[level])));
+}
 [285, 286, 287, 288, 289].forEach(level => {
   const required = Number(REQUIRED_EXP[level]);
   Object.assign(efficiency[level], {
@@ -142,6 +201,7 @@ export const grandisDailyRawForLevel = (level: number, carcionActive = true) => 
     epic: WEEKLY_CONTENT_RAW[level].epic / required * 100,
     adv100: WEEKLY_CONTENT_RAW[level].adv1000 / 10 / required * 100,
     sauna: WEEKLY_CONTENT_RAW[level].sauna / required * 100,
+    blue: blueberryRawForLevel(level) / required * 100,
   });
 });
 efficiency[290] = {
@@ -151,23 +211,23 @@ efficiency[290] = {
   epic: WEEKLY_CONTENT_RAW[290].epic / Number(REQUIRED_EXP[290]) * 100,
   adv100: WEEKLY_CONTENT_RAW[290].adv1000 / 10 / Number(REQUIRED_EXP[290]) * 100,
   sauna: WEEKLY_CONTENT_RAW[290].sauna / Number(REQUIRED_EXP[290]) * 100,
-  blue: 0.7411,
+  blue: blueberryRawForLevel(290) / Number(REQUIRED_EXP[290]) * 100,
   mech: 2.2359,
 };
 export const POST_290_EFFICIENCY_RAW: Record<number, { sauna: number; adv100: number; blue: number; mech: number; epic: number; extreme: number; monsterParkPerRun: number }> = {
-  291: { sauna: 442_047_471_120, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 6_653_978_073_600, epic: 2_198_700_000_000, extreme: 1_236_000_000_000, monsterParkPerRun: 218_575_316_000 },
-  292: { sauna: 447_592_430_880, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 6_737_444_313_600, epic: 2_226_300_000_000, extreme: 1_251_400_000_000, monsterParkPerRun: 218_575_316_000 },
-  293: { sauna: 453_170_678_400, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 6_821_411_625_600, epic: 2_254_200_000_000, extreme: 1_267_200_000_000, monsterParkPerRun: 218_575_316_000 },
-  294: { sauna: 458_142_355_440, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 6_896_248_444_800, epic: 2_278_800_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 218_575_316_000 },
-  295: { sauna: 514_661_664_000, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 7_747_012_416_000, epic: 2_559_900_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  291: { sauna: EXACT_ITEM_RAW[291].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(291), mech: 6_653_978_073_600, epic: 2_198_700_000_000, extreme: 1_236_000_000_000, monsterParkPerRun: 218_575_316_000 },
+  292: { sauna: EXACT_ITEM_RAW[292].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(292), mech: 6_737_444_313_600, epic: 2_226_300_000_000, extreme: 1_251_400_000_000, monsterParkPerRun: 218_575_316_000 },
+  293: { sauna: EXACT_ITEM_RAW[293].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(293), mech: 6_821_411_625_600, epic: 2_254_200_000_000, extreme: 1_267_200_000_000, monsterParkPerRun: 218_575_316_000 },
+  294: { sauna: EXACT_ITEM_RAW[294].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(294), mech: 6_896_248_444_800, epic: 2_278_800_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 218_575_316_000 },
+  295: { sauna: EXACT_ITEM_RAW[295].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(295), mech: 7_747_012_416_000, epic: 2_559_900_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
   // 296~299: https://haru1sojae.kr/_next/static/chunks/3pbsp2-ukxvfz.js (2026-10-10)
-  // sauna=l, adv100=c×100, blue=eG, mech=eY, epic=b.stage0, monsterParkPerRun=d.Geardrak.
+  // adv100=c×100, mech=eY, epic=b.stage0, monsterParkPerRun=d.Geardrak.
   // 익몬 정수 원본은 공개 청크에서 찾지 못했다. 기존 295 정수값을 유지하며 메이플로드 각 레벨 API의
   // 주간 익몬 % 0.1338/0.1216/0.1106/0.0737와 소수 넷째 자리까지 일치함을 별도로 확인했다.
-  296: { sauna: 520_929_657_600, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 7_841_362_214_400, epic: 2_591_100_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  297: { sauna: 527_234_496_000, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 7_936_266_624_000, epic: 2_622_300_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  298: { sauna: 532_849_680_000, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 8_020_789_920_000, epic: 2_650_500_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  299: { sauna: 539_191_363_200, adv100: 107_849_700_000, blue: 2_180_965_564_800, mech: 8_116_248_940_800, epic: 2_682_000_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  296: { sauna: EXACT_ITEM_RAW[296].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(296), mech: 7_841_362_214_400, epic: 2_591_100_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  297: { sauna: EXACT_ITEM_RAW[297].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(297), mech: 7_936_266_624_000, epic: 2_622_300_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  298: { sauna: EXACT_ITEM_RAW[298].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(298), mech: 8_020_789_920_000, epic: 2_650_500_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  299: { sauna: EXACT_ITEM_RAW[299].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(299), mech: 8_116_248_940_800, epic: 2_682_000_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
 };
 Object.entries(POST_290_EFFICIENCY_RAW).forEach(([levelValue, raw]) => {
   const level = Number(levelValue);
@@ -229,28 +289,31 @@ export const momentumPlusClaimedRewards = (level: number, tier: MomentumTier) =>
 };
 
 
-const pre280Data: Record<number, { required: number; adv1000: number; sauna: number; blue: number }> = {
-  260: { required: 1_731_919_984_062, adv1000: 22.416, sauna: 9.086, blue: 47.343 },
-  261: { required: 1_749_239_183_902, adv1000: 22.514, sauna: 9.125, blue: 47.549 },
-  262: { required: 1_766_731_575_741, adv1000: 22.607, sauna: 9.164, blue: 47.747 },
-  263: { required: 1_784_398_891_498, adv1000: 22.699, sauna: 9.201, blue: 47.941 },
-  264: { required: 1_802_242_880_412, adv1000: 22.827, sauna: 9.252, blue: 48.210 },
-  265: { required: 2_342_915_744_535, adv1000: 19.754, sauna: 8.007, blue: 41.720 },
-  266: { required: 2_366_344_901_980, adv1000: 19.827, sauna: 8.037, blue: 41.875 },
-  267: { required: 2_390_008_350_999, adv1000: 19.898, sauna: 8.065, blue: 42.024 },
-  268: { required: 2_413_908_434_508, adv1000: 19.999, sauna: 8.106, blue: 42.238 },
-  269: { required: 2_438_047_518_853, adv1000: 20.066, sauna: 8.133, blue: 42.379 },
-  270: { required: 5_412_465_491_853, adv1000: 10.165, sauna: 4.120, blue: 32.203 },
-  271: { required: 5_466_590_146_771, adv1000: 10.213, sauna: 4.140, blue: 32.355 },
-  272: { required: 5_521_256_048_238, adv1000: 10.243, sauna: 4.152, blue: 32.451 },
-  273: { required: 5_576_468_608_720, adv1000: 10.273, sauna: 4.164, blue: 32.546 },
-  274: { required: 5_632_233_294_807, adv1000: 10.318, sauna: 4.182, blue: 32.689 },
-  275: { required: 11_377_111_255_510, adv1000: 5.741, sauna: 2.327, blue: 18.188 },
-  276: { required: 12_514_822_381_061, adv1000: 5.285, sauna: 2.142, blue: 16.743 },
-  277: { required: 13_766_304_619_167, adv1000: 4.872, sauna: 1.975, blue: 15.435 },
-  278: { required: 15_142_935_081_083, adv1000: 4.484, sauna: 1.818, blue: 14.206 },
-  279: { required: 16_657_228_589_191, adv1000: 4.133, sauna: 1.675, blue: 13.093 },
-  280: { required: 33_647_601_750_165, adv1000: 2.298, sauna: 0.931, blue: 6.482 },
+const pre280Row = (level: number, required: number, adv1000: number) => ({
+  required, adv1000, ...blueberryAndSaunaPercent(level, required),
+});
+const pre280Data: Record<number, ReturnType<typeof pre280Row>> = {
+  260: pre280Row(260, 1_731_919_984_062, 22.416),
+  261: pre280Row(261, 1_749_239_183_902, 22.514),
+  262: pre280Row(262, 1_766_731_575_741, 22.607),
+  263: pre280Row(263, 1_784_398_891_498, 22.699),
+  264: pre280Row(264, 1_802_242_880_412, 22.827),
+  265: pre280Row(265, 2_342_915_744_535, 19.754),
+  266: pre280Row(266, 2_366_344_901_980, 19.827),
+  267: pre280Row(267, 2_390_008_350_999, 19.898),
+  268: pre280Row(268, 2_413_908_434_508, 19.999),
+  269: pre280Row(269, 2_438_047_518_853, 20.066),
+  270: pre280Row(270, 5_412_465_491_853, 10.165),
+  271: pre280Row(271, 5_466_590_146_771, 10.213),
+  272: pre280Row(272, 5_521_256_048_238, 10.243),
+  273: pre280Row(273, 5_576_468_608_720, 10.273),
+  274: pre280Row(274, 5_632_233_294_807, 10.318),
+  275: pre280Row(275, 11_377_111_255_510, 5.741),
+  276: pre280Row(276, 12_514_822_381_061, 5.285),
+  277: pre280Row(277, 13_766_304_619_167, 4.872),
+  278: pre280Row(278, 15_142_935_081_083, 4.484),
+  279: pre280Row(279, 16_657_228_589_191, 4.133),
+  280: pre280Row(280, 33_647_601_750_165, 2.298),
 };
 
 type Pre280Content = { daily: number; extreme: number; epic: number; arcaneWeekly: number };
@@ -331,82 +394,12 @@ export const itemConversionRequiredExperience = (level: number) => {
   return pre280Data[level]?.required || 0;
 };
 
-// 하루1소재 2026-10-25 공개 정수 표: l(사우나 1시간), c(상급 EXP 1장).
-// https://haru1sojae.kr/_next/static/chunks/22q2t3v1bf7hj.js (UTF-8 byte 10243/11281)
-// 농장도 반올림된 퍼센트 대신 i/eY 정수와 일치하는 몬스터 수를 곱한다.
-const EXACT_ITEM_RAW: Record<number, { sauna: number; adv: number }> = {
-  260: { sauna: 157_362_035_040, adv: 388_229_000 },
-  261: { sauna: 159_626_439_360, adv: 393_816_000 },
-  262: { sauna: 161_894_491_920, adv: 399_411_000 },
-  263: { sauna: 164_178_504_720, adv: 405_046_000 },
-  264: { sauna: 166_750_891_920, adv: 411_393_000 },
-  265: { sauna: 187_596_018_720, adv: 462_820_000 },
-  266: { sauna: 190_171_962_720, adv: 469_175_000 },
-  267: { sauna: 192_757_756_320, adv: 475_554_000 },
-  268: { sauna: 195_678_344_880, adv: 482_760_000 },
-  269: { sauna: 198_293_778_720, adv: 489_212_000 },
-  270: { sauna: 223_003_778_400, adv: 550_174_000 },
-  271: { sauna: 226_297_922_400, adv: 558_301_000 },
-  272: { sauna: 229_243_408_560, adv: 565_568_000 },
-  273: { sauna: 232_208_776_800, adv: 572_884_000 },
-  274: { sauna: 235_561_014_720, adv: 581_154_000 },
-  275: { sauna: 264_755_774_880, adv: 653_181_000 },
-  276: { sauna: 268_092_964_800, adv: 661_414_000 },
-  277: { sauna: 271_868_097_600, adv: 670_728_000 },
-  278: { sauna: 275_240_491_200, adv: 679_048_000 },
-  279: { sauna: 279_046_084_320, adv: 688_437_000 },
-  280: { sauna: 313_365_646_080, adv: 773_107_000 },
-  281: { sauna: 317_641_739_760, adv: 783_656_000 },
-  282: { sauna: 321_458_824_800, adv: 793_073_000 },
-  283: { sauna: 325_767_294_720, adv: 803_703_000 },
-  284: { sauna: 329_622_136_560, adv: 813_213_000 },
-  285: { sauna: 370_542_388_320, adv: 914_168_000 },
-  286: { sauna: 374_859_704_880, adv: 924_819_000 },
-  287: { sauna: 379_734_071_040, adv: 936_844_000 },
-  288: { sauna: 384_638_351_040, adv: 948_944_000 },
-  289: { sauna: 389_012_576_400, adv: 959_736_000 },
-  290: { sauna: 437_150_578_320, adv: 1_078_497_000 },
-  291: { sauna: 442_047_471_120, adv: 1_078_497_000 },
-  292: { sauna: 447_592_430_880, adv: 1_078_497_000 },
-  293: { sauna: 453_170_678_400, adv: 1_078_497_000 },
-  294: { sauna: 458_142_355_440, adv: 1_078_497_000 },
-  295: { sauna: 514_661_664_000, adv: 1_078_497_000 },
-  296: { sauna: 520_929_657_600, adv: 1_078_497_000 },
-  297: { sauna: 527_234_496_000, adv: 1_078_497_000 },
-  298: { sauna: 532_849_680_000, adv: 1_078_497_000 },
-  299: { sauna: 539_191_363_200, adv: 1_078_497_000 },
-};
-
-// 하루1소재 eQ: 260~279는 레벨별 정수, 280부터 279 값으로 고정된다.
-const PRE280_BLUE_RAW: Record<number, number> = {
-  260: 819_939_067_200,
-  261: 831_737_808_000,
-  262: 843_555_556_800,
-  263: 855_456_465_600,
-  264: 868_859_956_800,
-  265: 977_474_044_800,
-  266: 990_896_068_800,
-  267: 1_004_369_414_400,
-  268: 1_019_587_219_200,
-  269: 1_033_215_004_800,
-  270: 1_742_950_677_600,
-  271: 1_768_697_013_600,
-  272: 1_791_718_315_200,
-  273: 1_814_895_007_200,
-  274: 1_841_095_396_800,
-  275: 2_069_275_507_200,
-  276: 2_095_358_284_800,
-  277: 2_124_863_928_000,
-  278: 2_151_221_846_400,
-  279: 2_180_965_564_800,
-};
-
 export const itemConversionRawExperience = (type: CustomRewardType, level: number) => {
   const required = itemConversionRequiredExperience(level);
   if (!required || !efficiency[level]) return 0;
   if (type === "potion269") return level <= 269 ? required : GROWTH_POTION_RAW.potion269;
   if (type === "potion279") return level <= 279 ? required : GROWTH_POTION_RAW.potion279;
-  if (type === "blue") return level < 280 ? PRE280_BLUE_RAW[level] : 2_180_965_564_800;
+  if (type === "blue") return blueberryRawForLevel(level);
   if (type === "adv" || type === "sauna") return EXACT_ITEM_RAW[level][type];
   if (type === "crimson") return level < 280 ? 0 : (MOB_BASE_EXP as Record<number, number>)[level] * CRIMSON_FARM_MOBS;
   if (type === "mech") return level < 280 ? 0 : (MOB_BASE_EXP as Record<number, number>)[level] * mechFarmMobsForLevel(level);

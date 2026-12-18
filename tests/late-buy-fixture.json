@@ -6,28 +6,28 @@
       "bosses": 0,
       "before": {
         "level": 285,
-        "exp": 97.4747678472511,
+        "exp": 98.1496683142205,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 287,
-          "exp": 19.625742692067927,
-          "progress": 287.1962574269207,
+          "exp": 20.25078198215819,
+          "progress": 287.20250781982156,
           "stepsCleared": 20,
           "coins": 12000
         },
         "premium": {
           "level": 287,
-          "exp": 56.401966236249514,
-          "progress": 287.5640196623625,
+          "exp": 56.966227909930254,
+          "progress": 287.5696622790993,
           "stepsCleared": 24,
           "coins": 16000
         },
         "prime": {
           "level": 288,
-          "exp": 29.214546933763906,
-          "progress": 288.29214546933764,
+          "exp": 29.727512091655512,
+          "progress": 288.29727512091654,
           "stepsCleared": 32,
           "coins": 22000
         }
@@ -35,7 +35,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 285,
-        "exp": 97.4747678472511,
+        "exp": 98.1496683142205,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -131,28 +131,28 @@
       "bosses": 12,
       "before": {
         "level": 286,
-        "exp": 0.9752171771372498,
+        "exp": 1.5887630562003314,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 287,
-          "exp": 29.378178684059552,
-          "progress": 287.2937817868406,
+          "exp": 29.935947665025974,
+          "progress": 287.29935947665024,
           "stepsCleared": 21,
           "coins": 13000
         },
         "premium": {
           "level": 287,
-          "exp": 66.09447029720081,
-          "progress": 287.660944702972,
+          "exp": 66.65223927816723,
+          "progress": 287.66652239278164,
           "stepsCleared": 25,
           "coins": 17000
         },
         "prime": {
           "level": 288,
-          "exp": 36.83923613515353,
-          "progress": 288.36839236135154,
+          "exp": 37.346298845123016,
+          "progress": 288.37346298845125,
           "stepsCleared": 33,
           "coins": 22000
         }
@@ -160,7 +160,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 286,
-        "exp": 0.9752171771372498,
+        "exp": 1.5887630562003314,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -317,28 +317,28 @@
       "bosses": 0,
       "before": {
         "level": 287,
-        "exp": 81.51373184368855,
+        "exp": 82.0853368543708,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 288,
-          "exp": 87.1267550740929,
-          "progress": 288.8712675507409,
+          "exp": 87.64639599289494,
+          "progress": 288.87646395992897,
           "stepsCleared": 20,
           "coins": 12000
         },
         "premium": {
           "level": 289,
-          "exp": 17.88500486907417,
-          "progress": 289.1788500486907,
-          "stepsCleared": 23,
-          "coins": 15000
+          "exp": 19.8645979880544,
+          "progress": 289.19864597988055,
+          "stepsCleared": 24,
+          "coins": 16000
         },
         "prime": {
           "level": 289,
-          "exp": 83.08366664251771,
-          "progress": 289.83083666642517,
+          "exp": 83.55606747779228,
+          "progress": 289.8355606747779,
           "stepsCleared": 32,
           "coins": 22000
         }
@@ -346,7 +346,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 287,
-        "exp": 81.51373184368855,
+        "exp": 82.0853368543708,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -442,28 +442,28 @@
       "bosses": 12,
       "before": {
         "level": 287,
-        "exp": 84.48726163509342,
+        "exp": 85.05886664577567,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 288,
-          "exp": 95.96469744047666,
-          "progress": 288.9596469744048,
+          "exp": 96.48433835927868,
+          "progress": 288.9648433835928,
           "stepsCleared": 21,
           "coins": 13000
         },
         "premium": {
           "level": 289,
-          "exp": 25.945430852845664,
-          "progress": 289.25945430852846,
-          "stepsCleared": 24,
-          "coins": 16000
+          "exp": 27.889947592916958,
+          "progress": 289.27889947592917,
+          "stepsCleared": 25,
+          "coins": 17000
         },
         "prime": {
           "level": 289,
-          "exp": 89.6593848346191,
-          "progress": 289.8965938483462,
+          "exp": 90.18045454715813,
+          "progress": 289.9018045454716,
           "stepsCleared": 32,
           "coins": 22000
         }
@@ -471,7 +471,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 287,
-        "exp": 84.48726163509342,
+        "exp": 85.05886664577567,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -628,28 +628,28 @@
       "bosses": 0,
       "before": {
         "level": 290,
-        "exp": 44.08097166610291,
+        "exp": 44.350193810722836,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 291,
-          "exp": 6.592586895299682,
-          "progress": 291.065925868953,
+          "exp": 6.837334299499593,
+          "progress": 291.068373342995,
           "stepsCleared": 21,
           "coins": 13000
         },
         "premium": {
           "level": 291,
-          "exp": 21.8089345947682,
-          "progress": 291.2180893459477,
+          "exp": 22.05368199896811,
+          "progress": 291.22053681998966,
           "stepsCleared": 24,
           "coins": 16000
         },
         "prime": {
           "level": 291,
-          "exp": 54.25183074402127,
-          "progress": 291.5425183074402,
+          "exp": 54.52109849974403,
+          "progress": 291.5452109849974,
           "stepsCleared": 31,
           "coins": 22000
         }
@@ -657,7 +657,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 290,
-        "exp": 44.08097166610291,
+        "exp": 44.350193810722836,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -753,28 +753,28 @@
       "bosses": 12,
       "before": {
         "level": 290,
-        "exp": 46.11648858018872,
+        "exp": 46.385710724808646,
         "steps": 9
       },
       "outcomes": {
         "free": {
           "level": 291,
-          "exp": 10.294677909002814,
-          "progress": 291.10294677909,
+          "exp": 10.539425313202766,
+          "progress": 291.10539425313203,
           "stepsCleared": 22,
           "coins": 13000
         },
         "premium": {
           "level": 291,
-          "exp": 25.51737518462668,
-          "progress": 291.25517375184626,
+          "exp": 25.762122588826607,
+          "progress": 291.2576212258883,
           "stepsCleared": 25,
           "coins": 16000
         },
         "prime": {
           "level": 291,
-          "exp": 57.376175119606756,
-          "progress": 291.57376175119606,
+          "exp": 57.620922523806684,
+          "progress": 291.5762092252381,
           "stepsCleared": 32,
           "coins": 21000
         }
@@ -782,7 +782,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 290,
-        "exp": 46.11648858018872,
+        "exp": 46.385710724808646,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -939,28 +939,28 @@
       "bosses": 0,
       "before": {
         "level": 293,
-        "exp": 33.87499032117941,
+        "exp": 34.08467344034819,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 293,
-          "exp": 82.4190474183996,
-          "progress": 293.824190474184,
+          "exp": 82.62873053756833,
+          "progress": 293.8262873053757,
           "stepsCleared": 21,
           "coins": 13000
         },
         "premium": {
           "level": 293,
-          "exp": 95.32047999594229,
-          "progress": 293.95320479995945,
+          "exp": 95.53016311511104,
+          "progress": 293.9553016311511,
           "stepsCleared": 24,
           "coins": 16000
         },
         "prime": {
           "level": 294,
-          "exp": 20.86593967372074,
-          "progress": 294.20865939673723,
+          "exp": 21.056560691146903,
+          "progress": 294.2105656069115,
           "stepsCleared": 31,
           "coins": 22000
         }
@@ -968,7 +968,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 293,
-        "exp": 33.87499032117941,
+        "exp": 34.08467344034819,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -1064,36 +1064,36 @@
       "bosses": 12,
       "before": {
         "level": 293,
-        "exp": 34.78901410941453,
-        "steps": 8
+        "exp": 35.63653574383306,
+        "steps": 9
       },
       "outcomes": {
         "free": {
           "level": 293,
-          "exp": 84.85644418702655,
-          "progress": 293.8485644418703,
+          "exp": 85.0661273061953,
+          "progress": 293.850661273062,
           "stepsCleared": 21,
-          "coins": 13000
+          "coins": 12000
         },
         "premium": {
           "level": 293,
-          "exp": 98.39571527981899,
-          "progress": 293.9839571527982,
+          "exp": 98.6053983989878,
+          "progress": 293.9860539839899,
           "stepsCleared": 25,
-          "coins": 17000
+          "coins": 16000
         },
         "prime": {
           "level": 294,
-          "exp": 23.199002332653713,
-          "progress": 294.23199002332655,
+          "exp": 23.38962335007989,
+          "progress": 294.2338962335008,
           "stepsCleared": 32,
-          "coins": 22000
+          "coins": 21000
         }
       },
       "input": {
         "start": "2026-10-13",
         "level": 293,
-        "exp": 34.78901410941453,
+        "exp": 35.63653574383306,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -1121,7 +1121,7 @@
           "designDate": "2026-09-17",
           "mission": {
             "mode": "model",
-            "stepsDone": 8,
+            "stepsDone": 9,
             "designLevel": 293,
             "designExp": 0
           },
@@ -1250,28 +1250,28 @@
       "bosses": 0,
       "before": {
         "level": 296,
-        "exp": 16.640486317682683,
+        "exp": 16.739101542277975,
         "steps": 8
       },
       "outcomes": {
         "free": {
           "level": 296,
-          "exp": 40.46690733707471,
-          "progress": 296.40466907337077,
+          "exp": 40.56552256167,
+          "progress": 296.4056552256167,
           "stepsCleared": 21,
           "coins": 13000
         },
         "premium": {
           "level": 296,
-          "exp": 46.4557933363375,
-          "progress": 296.4645579333634,
-          "stepsCleared": 24,
-          "coins": 16000
+          "exp": 46.8543878413017,
+          "progress": 296.468543878413,
+          "stepsCleared": 25,
+          "coins": 17000
         },
         "prime": {
           "level": 296,
-          "exp": 59.24256809175675,
-          "progress": 296.5924256809176,
+          "exp": 59.341183316352044,
+          "progress": 296.59341183316354,
           "stepsCleared": 31,
           "coins": 22000
         }
@@ -1279,7 +1279,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 296,
-        "exp": 16.640486317682683,
+        "exp": 16.739101542277975,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
@@ -1375,28 +1375,28 @@
       "bosses": 12,
       "before": {
         "level": 296,
-        "exp": 17.314421816133223,
+        "exp": 17.41303704072851,
         "steps": 9
       },
       "outcomes": {
         "free": {
           "level": 296,
-          "exp": 41.76410319899462,
-          "progress": 296.41764103198994,
+          "exp": 41.862718423589904,
+          "progress": 296.4186271842359,
           "stepsCleared": 22,
           "coins": 13000
         },
         "premium": {
           "level": 296,
-          "exp": 47.752989198257424,
-          "progress": 296.47752989198256,
+          "exp": 47.85160442285271,
+          "progress": 296.4785160442285,
           "stepsCleared": 25,
           "coins": 16000
         },
         "prime": {
           "level": 296,
-          "exp": 60.29978282026155,
-          "progress": 296.6029978282026,
+          "exp": 60.398398044856826,
+          "progress": 296.60398398044856,
           "stepsCleared": 32,
           "coins": 21000
         }
@@ -1404,7 +1404,7 @@
       "input": {
         "start": "2026-10-13",
         "level": 296,
-        "exp": 17.314421816133223,
+        "exp": 17.41303704072851,
         "routine": {
           "runsPerDay": 2,
           "sundayRuns": 2,
