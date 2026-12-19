@@ -24,7 +24,7 @@ test("레벨 입력 범위와 첫 보상은 첫 행을 따르고 예측 상한�
 });
 
 test("공지일, 미션 시작일, 성장 종료일을 각 용도에 맞게 표시한다", () => {
-  assert.equal(copy.badge, `${date(NOTICE_DATE)} 공지 확인 전`);
+  assert.equal(copy.badge, undefined);
   assert.equal(copy.basis, `테스트 서버 공지 기준 (본 서버 공지는 ${date(NOTICE_DATE)})`);
   assert.equal(copy.preview, `시즌 시작 전이라 1주차 기준으로 미리 보여 드립니다. 목표를 정해 보는 데 쓰고, ${date(MISSION_START)}부터는 실제 레벨을 넣어 주세요.`);
   assert.equal(copy.maintenance, `${date(MISSION_START)} 점검이 끝난 뒤부터 미션이 시작됩니다.`);
@@ -82,7 +82,6 @@ test("수정 전 화면 문장을 띄어쓰기와 문장 부호까지 보존한�
     pastRange: "260~350 사이의 정수를 입력해 주세요.",
     early: "260레벨에 닿으면 레벨 미션 첫 3,000점을 받습니다. 그 전에는 260레벨까지 키우는 것이 할 일입니다.",
     earlyLimit: "며칠 걸릴지 계산은 260레벨부터 됩니다.",
-    badge: "12/17 공지 확인 전",
     job: "직업은 묻지 않습니다. 점수는 직업과 상관없이 같습니다.",
     preview: "시즌 시작 전이라 1주차 기준으로 미리 보여 드립니다. 목표를 정해 보는 데 쓰고, 12/17부터는 실제 레벨을 넣어 주세요.",
     maintenance: "12/17 점검이 끝난 뒤부터 미션이 시작됩니다.",
