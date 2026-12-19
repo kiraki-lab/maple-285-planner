@@ -260,21 +260,23 @@ function BossRoute({ state, plan }: Props) {
   const [order, setOrder] = useState<"easy" | "fewest">("easy");
   const route = bossRoute({ ...input, order });
   const gate = "needsLevel" in route ? route.needsLevel : undefined;
+  const remainingHilde = route.current.status === "scoreOnly" && route.status === "reached"
+    ? route.rows.find(row => !row.done && !row.locked && row.boss === "hilde") : undefined;
   const { tier, score } = plan;
   const name = tiers[tier.id];
   const skipped = bossRows.filter(row => input.bossSkips.includes(row.id));
   return <section className="ch-card ch-route">
     <h2>{copy.routeTitle}</h2>
-    {route.reason ? <p>{route.reason === "levelEnough" ? copy.routeLevel :
-      route.hildeMet ? copy.routeDone : messages.scoreOnly}</p> : <>
-      <p>{copy.routeNeed(name, tier.points - score.level.points)}</p>
+    {route.current.status === "reached" ? <p>{route.reason === "levelEnough" ? copy.routeLevel : copy.routeDone}</p> : <>
+      <p>{remainingHilde ? copy.routeHildeOnly(modes[remainingHilde.difficulty], name) :
+        route.current.status === "scoreOnly" ? messages.scoreOnly : copy.routeNeed(name, tier.points - score.level.points)}</p>
       <div className="ch-chips">
         {(["easy", "fewest"] as const).map(key =>
           <button key={key} aria-pressed={order === key} onClick={() => setOrder(key)}>{copy.routeOrder[key]}</button>)}
       </div>
       {order === "easy" && <p>{copy.routeEasy}</p>}
       <ol>
-        {route.rows.map(row => <li key={row.id}>
+        {route.rows.map((row, index) => <li key={row.id}>
           <div className="ch-route-line">
             <label className="ch-check">
               <input type="checkbox" checked={row.done} disabled={row.locked} onChange={() => toggle("bossClears", row.id)} />
@@ -290,13 +292,17 @@ function BossRoute({ state, plan }: Props) {
             <span>{copy.remaining(row.remaining)}</span>
             {row.assumptionMatters && <small>{copy.routeBadge}</small>}
           </div>
-          {row.reaches && <strong>{route.hildeMet ? copy.routeReached(name) : copy.routeScore(name)}</strong>}
+          {row.reaches && <strong>{copy.routeReached(name)}</strong>}
+          {row.scoreReached && !row.reaches && !row.done && !row.locked && !route.rows[index - 1]?.scoreReached &&
+            <strong>{copy.routeScore(name)}</strong>}
         </li>)}
       </ol>
-      {gate ? <p className="ch-error">{copy.routeNeedsLevel(bosses[gate.boss] + " " + modes[gate.difficulty], gate.entryLevel)}</p> :
-        "shortBy" in route && !!route.shortBy && <p className="ch-error">{copy.routeShort(route.shortBy)}</p>}
+      {gate && <p className="ch-error">{copy.routeNeedsLevel(bosses[gate.boss] + " " + modes[gate.difficulty],
+        gate.entryLevel, route.projected.status === "scoreOnly")}</p>}
+      {route.status === "requiredBossExcluded" && <p className="ch-error">{copy.routeExcluded}</p>}
+      {route.status === "difficultyCapBlocked" && <p className="ch-error">{copy.routeCap}</p>}
+      {!gate && route.projected.remaining > 0 && <p className="ch-error">{copy.routeShort(route.projected.remaining)}</p>}
     </>}
-    {tier.hilde && !route.hildeMet && !gate && <p className="ch-error">{copy.hilde(tier.hilde, false)}</p>}
     {skipped.length > 0 && <div className="ch-route-skipped">
       <h3>{copy.routeSkipped}</h3>
       {skipped.map(row => <div key={row.id} className="ch-route-line">
