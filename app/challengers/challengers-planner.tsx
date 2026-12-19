@@ -808,7 +808,7 @@ export function PlannerView({ state, active, setActive, open, setOpen }: StatePr
 
   return <main className="ch-planner">
     <header className="ch-bar">
-      <h1>{copy.title}</h1><span>{copy.badge}</span><a href={assetUrl("/")}>{copy.home}</a>
+      <h1>{copy.title}</h1><a href={assetUrl("/")}>{copy.home}</a>
     </header>
     <div className="ch-body">
       <div className="ch-intro"><b>{copy.intro}</b><p>{copy.tierHelp}</p></div>
