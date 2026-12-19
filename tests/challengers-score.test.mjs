@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOSS_MISSIONS, SEASON_MISSIONS } from "../lib/challengers-s5-data.mjs";
-import { bossRoute, canEnterBoss } from "../lib/challengers-score.mjs";
+import { BOSS_MISSIONS, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
+import { bossBurdenTable, bossRoute, canEnterBoss } from "../lib/challengers-score.mjs";
 import {
   expUnits, levelScore, bossScore, scoreGoal, levelTargets, omissions, coinTotals,
 } from "../lib/challengers-score.mjs";
@@ -157,22 +157,24 @@ test("levels 300 through 350 keep the final level rewards", () => {
   }
 });
 
-test("bossRoute stops at the first exact or excess score and keeps Hilde separate", () => {
+test("bossRoute stops at the first actual tier and counts only direct clears", () => {
   const exact = bossRoute({ character: { level: 259 }, goal: "gold", order: "fewest" });
   assert.deepEqual(exact.rows.map(row => [row.id, row.points, row.coins, row.cumulative, row.remaining, row.reaches]),
     [["lotus.extreme", 15000, 5000, 15000, 0, true]]);
-  const route = bossRoute({ character: maxLevel, goal: "master", order: "fewest" });
-  assert.deepEqual(route.rows.map(row => [row.id, row.remaining, !!row.reaches]), [
-    ["lotus.extreme", 3100, false], ["brilliantOmen.normal", 0, true],
+  const input = { character: maxLevel, goal: "master", order: "fewest" };
+  const route = bossRoute(input);
+  assert.deepEqual(route.rows.map(row => [row.id, row.remaining, row.reaches]), [
+    ["lotus.extreme", 3100, false], ["hilde.extreme", 0, true],
   ]);
-  assert.equal(route.hildeMet, false);
+  assert.equal(route.hildeMet, true);
   assert.equal(route.shortBy, undefined);
-
-  const easy = bossRoute({ character: maxLevel, goal: "master" });
-  assert.deepEqual(easy.rows.slice(-2).map(row => [row.id, row.cumulative, row.remaining, !!row.reaches]), [
-    ["verusHilla.hard", 15900, 2200, false], ["darknell.hard", 18900, 0, true],
+  const include = bossRoute({ ...input, lowerDifficulty: "include" });
+  assert.deepEqual(include.rows.map(row => [row.id, row.points, row.reaches]), [["hilde.extreme", 27000, true]]);
+  const easy = bossRoute({ ...input, order: "easy" });
+  assert.deepEqual(easy.rows.slice(-2).map(row => [row.id, row.cumulative, row.remaining, row.reaches]), [
+    ["darknell.hard", 13500, 4600, false], ["hilde.normal", 18500, 0, true],
   ]);
-  assert.equal(easy.hildeMet, false);
+  assert.equal(easy.hildeMet, true);
   assert.equal(easy.shortBy, undefined);
 });
 
@@ -186,7 +188,7 @@ test("bossRoute replays every prefix through bossScore under both assumptions an
           bossSkips: ["kaling.easy", "seren.hard"] };
         const route = bossRoute(input);
         const ids = [];
-        const seen = new Set();
+        const seen = new Map();
         let points = 0, coins = 0, pending = false;
         for (const row of route.rows) {
           const eligible = canEnterBoss(row.id, level);
@@ -197,8 +199,13 @@ test("bossRoute replays every prefix through bossScore under both assumptions an
           }
           assert.ok(!input.bossSkips.includes(row.id));
           assert.ok(!ids.includes(row.id));
-          if (lowerDifficulty === "highestOnly") assert.ok(!seen.has(row.boss));
-          seen.add(row.boss);
+          if (lowerDifficulty === "highestOnly" && seen.has(row.boss)) {
+            const previous = seen.get(row.boss);
+            const rank = id => BOSS_MISSIONS.find(mission => mission.id === id).rank;
+            assert.ok(previous.done && !row.done && rank(row.id) > rank(previous.id));
+          }
+          seen.set(row.boss, row);
+          if (eligible && !row.done) assert.ok(row.points > 0);
           assert.equal(row.done, eligible && input.bossClears.includes(row.id));
           if (!row.done) pending = true;
           else assert.ok(!pending);
@@ -207,8 +214,11 @@ test("bossRoute replays every prefix through bossScore under both assumptions an
           coins += row.coins;
           const boss = bossScore(ids, { level, lowerDifficulty });
           assert.deepEqual([points, coins, row.cumulative], [boss.points, boss.coins, boss.points]);
-          assert.equal(row.remaining, scoreGoal({ ...input, bossClears: ids }).remaining);
-          assert.equal(!!row.reaches, row.remaining === 0);
+          const prefix = scoreGoal({ ...input, bossClears: ids });
+          assert.equal(row.remaining, prefix.remaining);
+          assert.equal(row.scoreReached, prefix.remaining === 0);
+          assert.equal(row.hildeMet, prefix.hildeMet);
+          assert.equal(row.reaches, prefix.status === "reached");
           if (row.reaches) assert.equal(row, route.rows.at(-1));
         }
         assert.equal(route.rows.filter(row => row.done).at(-1).cumulative, scoreGoal(input).boss.points);
@@ -240,8 +250,10 @@ test("bossRoute keeps checks first, excludes skipped ids and counts inferred rew
   const plan = { character: maxLevel, goal: "ranking", bossClears: ["zakum.chaos", "lotus.normal"],
     bossSkips: all.filter(id => !["zakum.chaos", "lotus.normal", "lotus.hard"].includes(id)) };
   const top = bossRoute({ ...plan, ...highestOnly });
-  assert.deepEqual(top.rows.map(row => row.id), ["zakum.chaos", "lotus.normal"]);
-  assert.equal(top.shortBy, 97600);
+  assert.deepEqual(top.rows.map(row => [row.id, row.done, row.points, row.cumulative]), [
+    ["zakum.chaos", true, 100, 100], ["lotus.normal", true, 400, 500], ["lotus.hard", false, 1100, 1600],
+  ]);
+  assert.equal(top.shortBy, 96500);
   const include = bossRoute({ ...plan, lowerDifficulty: "include" });
   assert.deepEqual(include.rows.map(row => [row.id, row.done, row.points, row.cumulative]), [
     ["zakum.chaos", true, 100, 100], ["lotus.normal", true, 400, 500], ["lotus.hard", false, 1500, 2000],
@@ -254,30 +266,87 @@ test("bossRoute keeps checks first, excludes skipped ids and counts inferred rew
   assert.equal(none.shortBy, 98100);
 });
 
+test("highestOnly upgrades checked Lotus and Will within the cap in either order", () => {
+  const gold = { character: { level: 269 }, goal: "gold", bossClears: ["lotus.normal"],
+    difficultyCap: "lotus.hard", ...highestOnly };
+  const grandmaster = { character: { level: 285, exp: "26.1392" }, goal: "grandmaster",
+    bossClears: [
+      "zakum.chaos", "magnus.hard", "vellum.chaos", "papulatus.chaos", "lotus.normal", "lotus.hard",
+      "damien.normal", "slime.normal", "slime.chaos", "lucid.hard", "will.easy", "will.normal",
+      "dusk.normal", "dusk.chaos", "verusHilla.hard", "darknell.normal", "darknell.hard", "blackMage.hard",
+      "seren.normal", "seren.hard", "kalos.easy", "kalos.normal", "adversary.easy", "adversary.normal",
+      "kaling.easy", "bellona.easy", "mayrin.normal",
+    ],
+    bossSkips: ["lucid.easy", "hilde.normal"], difficultyCap: "hilde.extreme", ...highestOnly };
+  for (const order of ["easy", "fewest"]) {
+    for (const [input, boss, gain, total] of [[gold, "lotus", 1100, 15000], [grandmaster, "will", 1500, 110000]]) {
+      const route = bossRoute({ ...input, order });
+      assert.deepEqual(route.rows.filter(row => row.boss === boss).map(row => [row.id, row.done, row.points]), [
+        [boss + ".normal", true, boss === "lotus" ? 400 : 1000], [boss + ".hard", false, gain],
+      ]);
+      assert.deepEqual([route.status, route.projected.total, route.rows.at(-1).reaches], ["reached", total, true]);
+      const [row] = bossBurdenTable({ ...input, order, positions: [input.character] });
+      assert.deepEqual([row.feasible, row.projectedTotal, row.blockedReason], [true, total, null]);
+      assert.deepEqual(row.recommendedBossIds, route.rows.filter(item => !item.done).map(item => item.id));
+      if (input === gold) {
+        // Keeping Zakum from the old 14,000-point route gives 15,100. The new route can omit it.
+        assert.ok(!row.recommendedBossIds.includes("zakum.chaos"));
+        const ids = [...input.bossClears, ...row.recommendedBossIds, "zakum.chaos"];
+        assert.equal(scoreGoal({ ...input, bossClears: ids }).total, 15100);
+      } else {
+        assert.deepEqual(row.recommendedBossIds.toSorted(), ["hilde.extreme", "will.hard"]);
+        assert.equal(scoreGoal({ ...input, bossClears: [...input.bossClears, "hilde.extreme"] }).total, 108500);
+      }
+    }
+  }
+});
+
+test("highestOnly counts upgrades when removing a cap or replaying a future Hilde gate", () => {
+  const lotus = ["lotus.normal", "lotus.hard"];
+  const input = { character: { level: 279 }, goal: "gold", bossClears: ["lotus.normal"],
+    bossSkips: all.filter(id => !lotus.includes(id)), ...highestOnly };
+  assert.equal(bossRoute({ ...input, difficultyCap: "lotus.normal" }).status, "difficultyCapBlocked");
+  assert.equal(bossRoute(input).status, "reached");
+  const allowed = [...lotus, "darknell.hard", "hilde.normal", "hilde.hard"];
+  const gated = { ...input, character: { level: 269 }, bossSkips: all.filter(id => !allowed.includes(id)) };
+  const route = bossRoute(gated);
+  assert.deepEqual([route.status, route.needsLevel.id, route.projected.total], ["needsLevel", "hilde.normal", 10200]);
+  assert.equal(bossRoute({ ...gated, bossSkips: [...gated.bossSkips, "lotus.hard"] }).needsLevel.id, "hilde.hard");
+});
+
 test("bossRoute distinguishes enough level rewards from checked points, including score-only goals", () => {
   for (const [character, goal, bossClears, reason, hildeMet] of [
     [{ level: 294, exp: 60 }, "diamond", [], "levelEnough", true],
     [{ level: 278 }, "gold", ["lotus.hard"], "reached", true],
-    [maxLevel, "master", ["lotus.extreme", "kalos.normal"], "reached", false],
     [maxLevel, "master", ["lotus.extreme", "hilde.normal"], "reached", true],
   ]) {
     const route = bossRoute({ character, goal, bossClears, lowerDifficulty: "include" });
-    assert.deepEqual([route.rows, route.reason, route.hildeMet], [[], reason, hildeMet]);
+    assert.deepEqual([route.rows, route.reason, route.hildeMet, route.status], [[], reason, hildeMet, "reached"]);
   }
+  const route = bossRoute({ character: maxLevel, goal: "master", lowerDifficulty: "include",
+    bossClears: ["lotus.extreme", "kalos.normal"] });
+  assert.equal(route.current.status, "scoreOnly");
+  assert.deepEqual(route.rows.map(row => [row.id, row.done, row.scoreReached, row.reaches]), [
+    ["lotus.extreme", true, false, false], ["kalos.normal", true, true, false], ["hilde.normal", false, true, true],
+  ]);
+  assert.equal(route.projected.status, "reached");
 });
 
-test("bossRoute orders actual missions by ascending points, then level and notice position", () => {
+test("bossRoute orders direct clears and locked notices by mission points, counting lower rewards once", () => {
   const input = { character: { level: 259 }, goal: "ranking", lowerDifficulty: "include" };
   const route = bossRoute(input);
   assert.deepEqual(route, bossRoute({ ...input, order: "easy" }));
   assert.deepEqual(route, bossRoute({ ...input, order: "unknown" }));
   const ids = route.rows.map(row => row.id);
-  const difficulties = boss => route.rows.filter(row => row.boss === boss).map(row => row.difficulty);
-  assert.deepEqual(difficulties("lotus"), ["normal", "hard", "extreme"]);
-  assert.deepEqual(difficulties("seren"), ["normal", "hard"]);
-  assert.deepEqual(difficulties("kalos"), ["easy", "normal"]);
+  const direct = BOSS_MISSIONS.filter(row => row.boss === "hilde" ||
+    !BOSS_MISSIONS.some(other => other.boss === row.boss && other.rank > row.rank));
+  assert.deepEqual(ids, direct.sort((a, b) => a.points - b.points).map(row => row.id));
+  assert.deepEqual(route.rows.filter(row => !row.locked).map(row => row.id).length, 20);
+  assert.deepEqual(route.projected.boss.completedIds, all.filter(id => !id.startsWith("hilde.")));
+  assert.equal(route.projected.boss.points, 132700);
+  assert.equal(route.status, "needsLevel");
+  assert.equal(route.needsLevel.entryLevel, 285);
   const points = new Map(BOSS_MISSIONS.map(row => [row.id, row.points]));
-  assert.deepEqual(ids.map(id => points.get(id)), BOSS_MISSIONS.map(row => row.points).sort((a, b) => a - b));
   assert.deepEqual(ids.filter(id => points.get(id) === 9000), ["kaling.easy", "bellona.easy", "hilde.hard"]);
   assert.deepEqual(ids.filter(id => points.get(id) === 15000), ["lotus.extreme", "brilliantOmen.normal"]);
 });
@@ -293,7 +362,8 @@ test("bossRoute leaves locked missions unpaid and picks the first sufficient gat
       for (const row of route.rows) {
         assert.equal(row.locked, true);
         assert.equal(row.done, false);
-        assert.deepEqual([row.points, row.coins, row.cumulative, row.remaining, row.reaches], [0, 0, 0, 10000, undefined]);
+        assert.deepEqual([row.points, row.coins, row.cumulative, row.remaining, row.scoreReached, row.reaches],
+          [0, 0, 0, 10000, false, false]);
       }
       const gate = route.rows.find(row => row.difficulty === difficulty);
       assert.equal(gate.entryLevel, difficulty === "hard" ? 280 : 285);
@@ -317,9 +387,12 @@ test("bossRoute counts only the unlocked part of a mixed route and keeps mandato
   assert.ok(index > 0 && index < route.rows.length - 1);
   assert.equal(route.rows[index].cumulative, route.rows[index - 1].cumulative);
   const mixed = bossRoute({ ...input, goal: "master" });
-  assert.equal(mixed.rows.at(-1).reaches, true);
+  assert.equal(mixed.rows.at(-1).scoreReached, true);
+  assert.equal(mixed.rows.at(-1).reaches, false);
   assert.equal(mixed.hildeMet, false);
-  assert.equal(mixed.needsLevel, undefined);
+  assert.equal(mixed.projected.status, "scoreOnly");
+  assert.equal(mixed.status, "needsLevel");
+  assert.equal(mixed.needsLevel.entryLevel, 270);
 });
 
 test("a checked lower clear keeps its single payout and the next necessary gate", () => {
@@ -330,5 +403,125 @@ test("a checked lower clear keeps its single payout and the next necessary gate"
     assert.deepEqual(route.rows.map(row => [row.id, row.cumulative]), [["hilde.normal", 5000]]);
     assert.equal(route.needsLevel.id, "hilde.hard");
     assert.equal(route.shortBy, 3600);
+  }
+});
+
+test("all 2,440 routes meet every attainable tier including Hilde at the minimum easy ceiling", () => {
+  let checked = 0, attainable = 0, missingHilde = 0;
+  const points = new Map(BOSS_MISSIONS.map(row => [row.id, row.points]));
+  for (const { level, exp } of LEVEL_MISSIONS) {
+    for (const { id: goal, hilde } of TIERS) {
+      for (const lowerDifficulty of ["highestOnly", "include"]) {
+        const input = { character: { level, exp }, goal, lowerDifficulty };
+        const possible = scoreGoal({ ...input, bossClears: all }).status === "reached";
+        for (const order of ["easy", "fewest"]) {
+          const label = [level, exp, goal, lowerDifficulty, order].join("/");
+          const route = bossRoute({ ...input, order });
+          const picks = route.rows.filter(row => !row.done && !row.locked);
+          const replay = scoreGoal({ ...input, bossClears: picks.map(row => row.id) });
+          checked++;
+          assert.deepEqual(route.projected, replay, label);
+          assert.equal(new Set(picks.map(row => row.boss)).size, picks.length, label);
+          assert.equal(route.status === "reached", possible, label);
+          assert.equal(route.rows.filter(row => row.reaches).length, Number(possible && picks.length > 0), label);
+          if (!possible) {
+            assert.notEqual(replay.status, "reached", label);
+            continue;
+          }
+          attainable++;
+          if (hilde && !replay.boss.completedIds.includes("hilde." + hilde)) missingHilde++;
+          assert.equal(replay.status, "reached", label);
+          if (picks.length) assert.equal(route.rows.at(-1).reaches, true, label);
+          if (order === "easy" && picks.length) {
+            const costs = picks.map(row => points.get(row.id));
+            assert.deepEqual(costs, costs.toSorted((a, b) => a - b), label);
+            const cheaper = all.filter(id => points.get(id) < costs.at(-1));
+            assert.notEqual(scoreGoal({ ...input, bossClears: cheaper }).status, "reached", label);
+          } else if (order === "fewest") {
+            assert.deepEqual(picks, picks.toSorted((a, b) => b.points - a.points ||
+              points.get(a.id) - points.get(b.id) || all.indexOf(a.id) - all.indexOf(b.id)), label);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(checked, 2440);
+  assert.ok(attainable > 0);
+  assert.equal(missingHilde, 0);
+});
+
+test("required Hilde can replace a checked normal clear with only the incremental payout", () => {
+  for (const [lowerDifficulty, gain, coins] of [["highestOnly", 4000, 1800], ["include", 9000, 3000]]) {
+    for (const order of ["easy", "fewest"]) {
+      const input = { character: maxLevel, goal: "grandmaster", bossClears: ["hilde.normal", "lotus.extreme",
+        "brilliantOmen.normal", "adversary.normal", "kalos.normal", "seren.hard"], lowerDifficulty, order,
+        difficultyCap: "kaling.easy" };
+      const route = bossRoute(input);
+      assert.equal(route.current.status, "scoreOnly");
+      assert.deepEqual(route.rows.filter(row => !row.done).map(row => [row.id, row.points, row.coins, row.reaches]),
+        [["hilde.hard", gain, coins, true]]);
+      assert.equal(route.projected.total, route.current.total + gain);
+      assert.equal(route.status, "reached");
+      assert.equal(bossRoute({ ...input, difficultyCap: "seren.hard" }).status, "difficultyCapBlocked");
+      assert.equal(bossRoute({ ...input, difficultyCap: null, bossSkips: ["hilde.hard"] }).rows.at(-1).id, "hilde.extreme");
+    }
+  }
+});
+
+test("caps, exclusions and level gates keep their own reason even when points are sufficient", () => {
+  const others = all.filter(id => !id.startsWith("hilde."));
+  for (const order of ["easy", "fewest"]) {
+    const input = { character: maxLevel, goal: "grandmaster", bossClears: others, order };
+    for (const [patch, status] of [
+      [{ difficultyCap: "seren.hard" }, "difficultyCapBlocked"],
+      [{ bossSkips: ["hilde.hard", "hilde.extreme"] }, "requiredBossExcluded"],
+      [{ character: { level: 279 } }, "needsLevel"],
+    ]) {
+      const route = bossRoute({ ...input, ...patch });
+      assert.equal(route.status, status);
+      assert.equal(route.projected.status, "scoreOnly");
+      assert.equal(route.hildeMet, false);
+      assert.ok(route.rows.every(row => !row.reaches && (row.done || row.locked)));
+      assert.equal(route.needsLevel?.entryLevel, status === "needsLevel" ? 280 : undefined);
+    }
+    const capped = bossRoute({ character: { level: 286 }, goal: "grandmaster", order, difficultyCap: "hilde.hard" });
+    assert.deepEqual([capped.status, capped.hildeMet, capped.shortBy], ["difficultyCapBlocked", true, 8900]);
+    assert.ok(capped.rows.every(row => BOSS_MISSIONS.find(item => item.id === row.id).points <= 9000));
+    assert.equal(bossRoute({ ...input, goal: "ranking", character: { level: 285 }, bossClears: [] }).status, "shortBy");
+    assert.throws(() => bossRoute({ ...input, difficultyCap: "unknown" }), /invalidDifficultyCap/);
+  }
+});
+
+test("burden rows match route projections, checks, gates and direct recommendations", () => {
+  const defaults = bossBurdenTable({ goal: "master" });
+  assert.equal(defaults.length, 61);
+  assert.deepEqual(defaults.map(row => [row.level, row.exp]), LEVEL_MISSIONS.map(row => [row.level, row.exp]));
+  for (const input of [
+    { goal: "master", lowerDifficulty: "highestOnly", order: "easy" },
+    { goal: "grandmaster", bossClears: ["lotus.extreme", "hilde.normal"], bossSkips: ["seren.hard"],
+      lowerDifficulty: "include", difficultyCap: "hilde.hard", order: "fewest" },
+    { goal: "diamond", positions: [{ level: 260 }, maxLevel], lowerDifficulty: "highestOnly", order: "easy" },
+    { goal: "ranking", positions: [maxLevel], bossSkips: ["hilde.extreme"], lowerDifficulty: "include" },
+  ]) {
+    const tier = TIERS.find(row => row.id === input.goal);
+    const table = bossBurdenTable(input);
+    assert.equal(table.length, input.positions?.length ?? 61);
+    for (const row of table) {
+      const { level, exp } = row;
+      const args = { ...input, character: { level, exp } };
+      const route = bossRoute(args);
+      const ids = route.rows.filter(item => !item.done && !item.locked).map(item => item.id);
+      const before = scoreGoal(args);
+      const after = scoreGoal({ ...args, bossClears: [...(input.bossClears ?? []), ...ids] });
+      const hardest = BOSS_MISSIONS.filter(item => ids.includes(item.id)).sort((a, b) => a.points - b.points).at(-1);
+      assert.deepEqual(row, {
+        level, exp, levelPoints: before.level.points, requiredBossPoints: Math.max(0, tier.points - before.level.points),
+        clearedBossPoints: before.boss.points, remainingBossPoints: before.remaining,
+        bossCount: ids.length, hardestBossId: hardest?.id ?? null, recommendedBossIds: ids,
+        projectedTotal: after.total, margin: after.total - tier.points, hildeRequired: tier.hilde, hildeMet: after.hildeMet,
+        feasible: after.status === "reached", shortBy: after.remaining, needsLevel: route.needsLevel?.entryLevel ?? null,
+        blockedReason: after.status === "reached" ? null : route.status,
+      });
+    }
   }
 });

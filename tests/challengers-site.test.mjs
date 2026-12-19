@@ -945,10 +945,10 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
   assert.match(route, /<h2>잡을 보스 길<\/h2>/);
   assert.deepEqual([...route.matchAll(/aria-pressed="(true|false)">([^<]+)/g)].map(match => match.slice(1)),
     [["true", "점수 낮은 순"], ["false", "횟수 적게"]]);
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 8);
   assert.match(rows[0], /type="checkbox" checked="".*힐데 노멀.*보스 누적 5,000점.*13,100점 남음/);
-  assert.match(rows.at(-2), /윌 하드.*보스 누적 16,900점.*1,200점 남음/);
-  assert.match(rows.at(-1), /더스크 카오스.*보스 누적 19,400점.*0점 남음.*여기까지 잡으면 마스터 달성/);
+  assert.match(rows.at(-2), /윌 하드.*보스 누적 17,000점.*1,100점 남음/);
+  assert.match(rows.at(-1), /더스크 카오스.*보스 누적 19,500점.*0점 남음.*여기까지 잡으면 마스터 달성/);
   assert.equal(route.match(/여기까지 잡으면/g).length, 1);
   assert.equal(route.match(/못 잡아요/g).length, rows.length);
   assert.doesNotMatch(route, /레벨부터 입장/);
@@ -960,7 +960,12 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
 
   const full = card(screen({ character: { level: 259 }, goal: "ranking", lowerDifficulty: "include" }, 2));
   const missions = full.match(/<li>.*?<\/li>/g);
-  assert.equal(missions.length, BOSS_MISSIONS.length);
+  const direct = BOSS_MISSIONS.filter(row => row.boss === "hilde" ||
+    !BOSS_MISSIONS.some(other => other.boss === row.boss && other.rank > row.rank));
+  assert.equal(missions.length, 23);
+  assert.deepEqual(missions.map(row => row.match(/<b>([^<]+)<\/b>/)[1]),
+    direct.sort((a, b) => a.points - b.points).map(row => bossNames[row.boss] + " " + difficulties[row.difficulty]));
+  assert.match(full, /스우 익스트림.*16,900점.*보스 누적 132,700점/);
   const locks = [];
   for (const row of missions) {
     const name = row.match(/<b>([^<]+)<\/b>/)[1];
@@ -976,12 +981,20 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
 test("보스 길은 점수와 힐데 조건을 구별하고 가정, 빈 길과 부족분을 표시한다", () => {
   const plan = { character: { level: 295 }, goal: "master", lowerDifficulty: "include" };
   const route = input => screen({ ...plan, ...input }, 2).match(/<section class="ch-card ch-route">.*?<\/section>/)[0];
-  assert.match(route({}), /본섭 확인 전.*여기까지 잡으면 마스터 목표 점수 달성.*힐데 노멀 격파 필요/);
-  assert.doesNotMatch(route({}), /여기까지 잡으면 마스터 달성/);
+  assert.match(route({}), /본섭 확인 전.*힐데 노멀.*여기까지 잡으면 마스터 달성/);
+  assert.doesNotMatch(route({}), /여기까지 잡으면 마스터 목표 점수 달성|힐데 노멀 격파 필요/);
   assert.ok(route({ goal: "diamond" }).includes(copy.routeLevel));
   assert.ok(route({ bossClears: ["lotus.extreme", "hilde.normal"] }).includes(copy.routeDone));
-  assert.ok(route({ bossClears: ["lotus.extreme", "kalos.normal"] }).includes(messages.scoreOnly));
-  assert.ok(route({ bossSkips: BOSS_MISSIONS.map(row => row.id) }).includes(copy.routeShort(18100)));
+  const only = route({ bossClears: ["lotus.extreme", "kalos.normal"] });
+  assert.match(only, /점수는 충분합니다. 노멀 힐데만 혼자 잡으면 마스터입니다.*힐데 노멀.*여기까지 잡으면 마스터 달성/);
+  assert.equal(only.match(/여기까지 잡으면/g).length, 1);
+  const excluded = route({ bossSkips: BOSS_MISSIONS.map(row => row.id) });
+  assert.ok(excluded.includes(copy.routeShort(18100)));
+  assert.ok(excluded.includes(copy.routeExcluded));
+  assert.doesNotMatch(excluded, /마스터 달성/);
+  const locked = route({ character: { level: 269 } });
+  assert.match(locked, /마스터 목표 점수 달성.*힐데 노멀 격파에 270레벨이 필요합니다/);
+  assert.doesNotMatch(locked, /마스터 달성|점수가 모자랍니다/);
 });
 
 test("저장된 미등록 정렬값은 점수 낮은 순으로 복구하고 잠긴 줄은 체크할 수 없다", () => {
