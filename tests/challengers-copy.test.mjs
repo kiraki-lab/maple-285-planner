@@ -25,7 +25,7 @@ test("레벨 입력 범위와 첫 보상은 첫 행을 따르고 예측 상한�
 
 test("공지일, 미션 시작일, 성장 종료일을 각 용도에 맞게 표시한다", () => {
   assert.equal(copy.badge, undefined);
-  assert.equal(copy.basis, `테스트 서버 공지 기준 (본 서버 공지는 ${date(NOTICE_DATE)})`);
+  assert.equal(copy.basis, `본 서버 공지(${date(NOTICE_DATE)}) 기준`);
   assert.equal(copy.preview, `시즌 시작 전이라 1주차 기준으로 미리 보여 드립니다. 목표를 정해 보는 데 쓰고, ${date(MISSION_START)}부터는 실제 레벨을 넣어 주세요.`);
   assert.equal(copy.maintenance, `${date(MISSION_START)} 점검이 끝난 뒤부터 미션이 시작됩니다.`);
   assert.equal(copy.previewDuration(7, false), `이 속도로 시즌 시작(${date(MISSION_START)})부터 키우면 약 7일 걸립니다. 시즌이 끝나는 ${date(GROWTH_END)} 전에 닿습니다.`);
@@ -92,7 +92,7 @@ test("수정 전 화면 문장을 띄어쓰기와 문장 부호까지 보존한�
     entry: "입장 레벨은 칼로스 265 · 대적자 270 · 카링 275 · 벨로나 280 · 찬란한 흉성 280이고, 힐데는 노멀 270 · 하드 280 · 익스트림 285입니다.",
     diamond: "보스 없이 가려면 294레벨 60%까지 키워야 합니다. 보스 점수를 더하면 필요한 레벨이 내려갑니다.",
     bossRule: "1인 파티로 잡아야 합니다. 연습 모드도 인정됩니다.",
-    basis: "테스트 서버 공지 기준 (본 서버 공지는 12/17)",
+    basis: "본 서버 공지(12/17) 기준", noPrice: "상점 가격은 공지에 없음",
   };
   for (const [key, text] of Object.entries(original)) assert.equal(copy[key], text, key);
   for (const [mode, name] of Object.entries({ normal: "노멀", hard: "하드", extreme: "익스트림" })) {
