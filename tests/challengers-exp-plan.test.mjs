@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PASS_REWARDS, planExp as planWithSources } from "../lib/challengers-exp-plan.mjs";
 import {
-  PASS_BOOSTERS, WARMUP_REWARDS, desertSnowHourly, epicDungeon, grandisRegion, observationRewards,
+  DVA_HUNT, DVA_UNITS_PER_STAGE, DVA_UNITS_PER_MECH, DVA_FULL_GAUGE, DVA_GAUGE_PER_MECH,
+  dvaStageUnit, fieldRaw, sourceSettings, PASS_BOOSTERS, WARMUP_REWARDS, desertSnowHourly, epicDungeon, grandisRegion, observationRewards,
   snowWeekOf, steamBonuses,
 } from "../lib/challengers-exp-sources.mjs";
 import {
@@ -19,7 +20,7 @@ const hunt = { huntHalfHours: 4 };
 const routine = { ...hunt, parkRuns: 7 };
 
 // 주문 11~14의 독립 시험 40개는 당시의 원천만 켜고 기대값을 유지한다.
-const noNewEvents = { snowRush: false, passBoosters: false };
+const noNewEvents = { snowRush: false, passBoosters: false, dvaHunt: false };
 const noNewRoutine = { daily: { grandis: false }, weekly: { epicDungeon: false } };
 const planExp = input => planWithSources({
   ...input, routine: { ...input.routine, ...noNewRoutine }, events: noNewEvents,
@@ -908,11 +909,123 @@ test("모든 원천을 섞어도 버닝·하이퍼·사우나 소수 EXP와 재�
 test("262 대표 조건에서 새 기본 원천만 켜면 2월 7일과 1월 4일에 도달한다", () => {
   for (const [saunaHoursPerWeek, date, days] of [[0, "2027-02-07", 53], [48, "2027-01-04", 19]]) {
     const r = planWithSources({ current: at(262), routine: { ...routine, huntPctPer30: 2, saunaHoursPerWeek },
-      pass: { expPass: true, pointsPerWeek: 500 } });
+      pass: { expPass: true, pointsPerWeek: 500 }, events: { dvaHunt: false } });
     assert.deepEqual(r.reachBy285, { date, days });
     assert.ok(r.ledger[days - 2].level < 284);
     assert.equal(r.ledger[days - 1].level, 285);
     assert.equal(r.ledger[days - 1].sources.hyperPotion, 49_263_453_722_414);
+  }
+});
+
+test("D.Va · 조건부 미사일을 포함한 단가와 게이지가 모두 정수다", () => {
+  assert.ok(Object.isFrozen(DVA_HUNT));
+  assert.deepEqual([DVA_HUNT.killsPerMech, DVA_HUNT.mechsPerDay, DVA_HUNT.bombsPerDay], [500, 10, 1]);
+  assert.deepEqual([DVA_UNITS_PER_STAGE, DVA_UNITS_PER_MECH, DVA_FULL_GAUGE, DVA_GAUGE_PER_MECH], [25, 37, 1000, 148]);
+  for (const mobs of Object.values(DVA_HUNT.mobs)) assert.ok(Number.isInteger(mobs / DVA_UNITS_PER_STAGE));
+  for (let level = 260; level <= 299; level++) {
+    assert.ok(Number.isSafeInteger(dvaStageUnit(level)));
+    assert.equal(dvaStageUnit(level), MOB_BASE_EXP[level] * (level < 280 ? 120 : 168));
+  }
+});
+
+test("D.Va · 테스트월드와 본서버 화면의 메카 한 단계·자폭 9건은 상대오차가 1e-7 미만이다", () => {
+  for (const [level, mob, stage, bomb] of [
+    [210, 248_003, 744_009_030],
+    [220, 309_470, 928_410_040, 9_284_100_370],
+    [266, 2_085_219, 6_255_657_250, 62_556_572_490],
+    [274, 2_582_906, 7_748_718_310],
+    [280, 3_436_027, 14_431_313_970],
+    [297, 5_781_080, 24_280_536_960, 242_805_369_650],
+  ]) {
+    // 플래너 표가 시작하는 260 미만은 실측 당시의 몬스터 경험치를 직접 넣는다.
+    if (level >= 260) assert.equal(MOB_BASE_EXP[level], mob);
+    const raw = dvaStageUnit(level, level < 260 ? mob : undefined) * DVA_UNITS_PER_STAGE;
+    assert.ok(Math.abs(raw - stage) / stage < 1e-7, level + " 메카");
+    if (bomb) assert.ok(Math.abs(raw * DVA_HUNT.bombStages - bomb) / bomb < 1e-7, level + " 자폭");
+  }
+});
+
+const dvaPlan = (dvaHunt, options = {}) => isolated({
+  current: at(297), routine: { huntHalfHours: 1 }, events: { dvaHunt }, ...options,
+});
+
+test("D.Va · 1월 20일 사냥 30분, 메카 10회와 자폭 1회 손계산과 종료일", () => {
+  const r = dvaPlan(undefined, { current: at(297, 0, "2027-01-20") });
+  const [last, after] = r.ledger;
+  assert.equal(last.level, 297);
+  assert.equal(last.sources.hunt, 66_598_041_600);
+  assert.equal(last.sources.dvaMech, 359_351_932_800);
+  assert.equal(last.sources.dvaBomb, 242_805_360_000);
+  assert.equal(last.exp, 668_755_334_400);
+  assert.equal(after.date, "2027-01-21");
+  for (const key of ["dvaMech", "dvaBomb"]) {
+    assert.equal(after.sources[key], 0);
+    assert.equal(r.totals[key], last.sources[key]);
+    assert.equal(r.evidence[key], "measured");
+  }
+  assert.equal(r.evidence.dvaRules, "official");
+  assert.ok(r.assumptions.includes("dvaHunt") && r.assumptions.includes("dvaBomb"));
+  const late = { current: at(297, 0, "2027-01-21") };
+  assert.deepEqual(dvaPlan(true, late), dvaPlan(false, late));
+});
+
+test("D.Va · 사냥 뒤 메카 도중 279→280이면 남은 단위, 자폭, 결정과 부스터 순으로 단가를 바꾼다", () => {
+  const huntExp = 35_247_928_320;
+  const low = 3_059_716 * 120, high = 3_436_027 * 168;
+  for (const units of [0, 73, 370]) {
+    const current = at(279, required(279) - huntExp - low * units);
+    const [day] = dvaPlan(true, { current, owned: { frigidCrystal: 1, booster: 1 } }).ledger;
+    assert.equal(day.level, 280);
+    assert.equal(day.sources.hunt, huntExp);
+    assert.equal(day.sources.dvaMech, units * low + (370 - units) * high);
+    assert.equal(day.sources.dvaBomb, 144_313_134_000);
+    assert.equal(day.sources.frigidCrystal, fieldRaw("frigidCrystal", 280, 0));
+    assert.equal(day.sources.booster, fieldRaw("booster", 280, 0));
+  }
+});
+
+test("D.Va · 사냥이나 메카가 없으면 자폭도 없고, 게이지 초과분은 다음 날로 넘기지 않는다", () => {
+  for (const r of [dvaPlan(true, { routine: { huntHalfHours: 0 } }), dvaPlan(true, { toggles: { hunt: false } }),
+    dvaPlan({ mechs: 0, bombs: 1 })]) {
+    assert.equal(r.totals.dvaMech, 0);
+    assert.equal(r.totals.dvaBomb, 0);
+  }
+  const five = dvaPlan({ mechs: 5 });
+  const bomb = 242_805_360_000;
+  assert.deepEqual(five.ledger.slice(0, 6).map(day => day.sources.dvaBomb), [0, bomb, 0, bomb, 0, bomb]);
+  assert.equal(five.ledger[0].sources.dvaMech, 179_675_966_400);
+  const noBomb = dvaPlan({ bombs: 0 });
+  assert.equal(noBomb.totals.dvaBomb, 0);
+  assert.ok(noBomb.totals.dvaMech > 0 && !noBomb.assumptions.includes("dvaBomb"));
+});
+
+test("D.Va · 추가율·버닝·패스·월드 효과와 3배·4배 쿠폰은 사냥에만 붙는다", () => {
+  const plain = dvaPlan(true, { routine: { huntHalfHours: 2 } }).ledger[0];
+  const boosted = dvaPlan(true, {
+    routine: { huntHalfHours: 2, extraExpPct: 1000 }, burning: true, pass: { ...noPass, expPass: true },
+    toggles: { challengersBonus: true }, owned: { coupon4x: 1 },
+    events: { ...noNewEvents, dvaHunt: true, whiteArcus: { useCoupons: true } },
+  }).ledger[0];
+  assert.ok(boosted.sources.hunt > plain.sources.hunt);
+  assert.equal(boosted.used.coupon3x, 1);
+  assert.equal(boosted.used.coupon4x, 1);
+  assert.equal(boosted.sources.dvaMech, plain.sources.dvaMech);
+  assert.equal(boosted.sources.dvaBomb, plain.sources.dvaBomb);
+});
+
+test("D.Va · 끄면 기존 원장·합계·가정만 남고 직접 호출의 잘못된 설정은 거절한다", () => {
+  const off = dvaPlan(false);
+  assert.deepEqual(dvaPlan({ enabled: false, mechs: 3 }), off);
+  assert.deepEqual(off, planExp({ current: at(297), pass: noPass, burning: false,
+    routine: { huntHalfHours: 1 }, toggles: { challengersBonus: false } }));
+  assert.ok(!off.assumptions.some(key => key.startsWith("dva")));
+  for (const key of ["dvaMech", "dvaBomb"]) {
+    assert.ok(!(key in off.totals) && off.ledger.every(day => !(key in day.sources)));
+  }
+  assert.deepEqual(sourceSettings({}, true).events.dvaHunt, { enabled: true, mechs: 10, bombs: 1 });
+  for (const bad of [null, [], 1, { enabled: 1 }, { mechs: -1 }, { mechs: 11 }, { mechs: 1.5 },
+    { bombs: -1 }, { bombs: 2 }, { bombs: 0.5 }, { bombs: "1" }]) {
+    assert.throws(() => dvaPlan(bad), /invalidExpSource/);
   }
 });
 

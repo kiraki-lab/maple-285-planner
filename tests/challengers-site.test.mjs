@@ -9,6 +9,7 @@ import { createServer } from "vite";
 import { copy, messages, bossNames, difficulties, tierNames } from "../lib/challengers-copy.mjs";
 import { HILDE_ENTRY, TIERS, BOSS_MISSIONS } from "../lib/challengers-s5-data.mjs";
 import { parse } from "../lib/challengers-saved.mjs";
+import { entryLevel } from "../lib/challengers-entry.mjs";
 import { omissions } from "../lib/challengers-score.mjs";
 import { weekOf } from "../lib/challengers-calendar.mjs";
 
@@ -42,7 +43,7 @@ function render(component) {
 function screen(patch = {}, active = 0, open = false, today = "2026-12-25") {
   return render(function Scenario() {
     const initial = useChallengersInput();
-    const input = restoreInput(JSON.stringify(patch), null, today);
+    const input = restoreInput(JSON.stringify(patch), today);
     const week = weekOf(today);
     const state = { ...initial, today, week, ended: week > 13, input, weeks: input.weeks, example: !Object.keys(patch).length };
     state.current = { ...initial.current, level: String(input.character.level), exp: String(input.character.exp) };
@@ -126,32 +127,32 @@ test("티어 사다리의 10개 목표와 점수만 채운 힐데 조건을 구�
   assert.equal((html.match(/class="ch-rung"/g) ?? []).length, 10);
   assert.match(html, /보스 없이 294레벨 60%/);
   assert.match(html, /보스 최소 18,100점/);
-  assert.match(html, /보스 점수 계산 기준에 따라 3,400점 차이 · 자세히/);
+  assert.doesNotMatch(html, /계산 기준에 따라|본섭 확인 전|확인 안 됨/);
 });
 
 test("5차 ① 마스터에서 힐데만 빼면 점수는 충분하고 격파 조건이 남는다", () => {
   const patch = { goal: "master", character: { level: 295 }, bossClears: ["lotus.extreme", "kalos.normal", "hilde.normal"] };
-  const input = restoreInput(JSON.stringify(patch), null, "2026-12-25");
+  const input = restoreInput(JSON.stringify(patch), "2026-12-25");
   const hilde = omissions(input).checks.find(row => row.id === "hilde.normal");
-  assert.deepEqual([hilde.total, hilde.margin, hilde.hildeMet], [76900, 6900, false]);
+  assert.deepEqual([hilde.total, hilde.margin, hilde.hildeMet], [85800, 15800, false]);
   const html = screen(patch);
   assert.ok(html.includes("<span>힐데 노멀</span><b>" + messages.scoreOnly + "</b>"));
-  assert.ok(html.includes("<span>스우 익스트림</span><b>" + copy.cannotSkip + "</b>"));
+  assert.ok(html.includes("<span>스우 익스트림</span><b>" + copy.canSkip + "</b>"));
   assert.ok(html.includes("<span>칼로스 노멀</span><b>" + copy.canSkip + "</b>"));
 });
 
-test("하위 보상 가정은 총점과 목표 달성을 함께 바꾸며 두 값이 모두 보인다", () => {
-  const patch = { goal: "gold", lowerDifficulty: "include", character: { level: 278 }, bossClears: ["lotus.hard"] };
+test("하드를 잡으면 노멀 점수까지 더해 목표 달성을 가리고, 옛 저장값의 끔은 쓰지 않는다", () => {
+  const patch = { goal: "gold", lowerDifficulty: "highestOnly", character: { level: 278 }, bossClears: ["lotus.hard"] };
   const html = screen(patch);
   assert.match(html, /15,100 \/ 15,000점/);
   assert.match(html, /빼면 지금 점수로는 모자랍니다/);
-  assert.match(html, /낮은 난이도 점수를 같이 받으면 15,100점, 가장 높은 난이도만 받으면 14,700점입니다/);
+  assert.ok(html.includes(copy.lower));
   assert.match(html, /id="ch-rules" hidden/);
-  const bosses = screen({ ...patch, lowerDifficulty: "highestOnly" }, 2);
-  assert.match(bosses, /14,700 \/ 15,000점/);
+  const bosses = screen(patch, 2);
+  assert.match(bosses, /15,100 \/ 15,000점/);
   assert.match(bosses, /노멀 270 · 하드 280 · 익스트림 285/);
   const checklist = bosses.match(/<section class="ch-card"><h2>잡을 보스<\/h2>.*?<\/section>/)[0];
-  assert.equal((checklist.match(/type="checkbox"/g) ?? []).length, 38);
+  assert.equal((checklist.match(/type="checkbox"/g) ?? []).length, BOSS_MISSIONS.length);
 });
 
 test("13주 직접 완료와 패스, 33개 시즌 체크 및 출처별 코인을 표시한다", () => {
@@ -229,12 +230,36 @@ test("큰 경험치는 조·억 단위로, 날짜는 년 월 일로 읽는다", 
   assert.match(copy.arrival(19, "2027-01-01"), /2027년 1월 1일/);
 });
 
+test("입장 레벨이 안 되는 보스는 점수·코인·추천에서 빠지고 레벨이 되면 돌아온다", () => {
+  const ids = ["kalos.easy", "adversary.easy", "kaling.easy", "bellona.easy", "brilliantOmen.normal"];
+  assert.deepEqual(ids.map(entryLevel), [265, 270, 275, 280, 280]);
+  for (const id of ids) {
+    const { boss, difficulty, points } = BOSS_MISSIONS.find(row => row.id === id);
+    const at = (level, tab) => screen({ goal: "ranking", character: { level }, bossClears: [id] }, tab);
+    const total = html => Number(html.match(/>지금 ([\d,]+)점/)[1].replaceAll(",", ""));
+    const level = entryLevel(id);
+    const without = lv => total(screen({ goal: "ranking", character: { level: lv } }, 1));
+    assert.equal(total(at(level - 1, 1)) - without(level - 1), 0, id);
+    assert.equal(total(at(level, 1)) - without(level), points, id);
+    const low = at(level - 1, 2);
+    const name = bossNames[boss] + " " + difficulties[difficulty];
+    assert.ok(low.includes(copy.entryLow(level)), id);
+    assert.ok(!low.match(/<section class="ch-card ch-route">.*?<\/section>/)[0].includes("<b>" + name + "</b>"), id);
+    // 체크는 지우지 않는다. 레벨을 올리면 그대로 다시 센다.
+    assert.match(low, new RegExp('checked=""/>' + difficulties[difficulty]));
+    assert.match(at(level - 1, 3), /보스<\/span><b>0코인/);
+  }
+  // 못 들어가는 보스가 「제외한 보스」에 올라오지 않는다.
+  assert.doesNotMatch(screen({ goal: "ranking", character: { level: 260 } }, 2), /제외한 보스/);
+});
+
 test("힐데 입장 문구와 세 경계가 같고 입장 전에도 체크는 남는다", () => {
   assert.deepEqual(HILDE_ENTRY, { normal: 270, hard: 280, extreme: 285 });
-  assert.equal(copy.entry, "힐데 입장 레벨은 노멀 270 · 하드 280 · 익스트림 285입니다.");
+  assert.equal(copy.entry, "입장 레벨은 칼로스 265 · 대적자 270 · 카링 275 · 벨로나 280 · 찬란한 흉성 280이고, 힐데는 노멀 270 · 하드 280 · 익스트림 285입니다.");
   for (const [level, count] of [[269, 3], [270, 2], [279, 2], [280, 1], [284, 1], [285, 0]]) {
     const html = screen({ character: { level }, bossClears: ["hilde.extreme"] }, 2);
-    assert.equal((html.match(/아직 입장 레벨이 안 돼서 점수에 넣지 않습니다/g) ?? []).length, count);
+    const hilde = html.match(/<legend>힐데<\/legend>.*?<\/fieldset>/)[0];
+    assert.equal((hilde.match(/레벨부터 입장 · 지금은 점수에서 뺍니다/g) ?? []).length, count);
     assert.match(html, /<input type="checkbox" checked=""\/>익스트림/);
   }
 });
@@ -319,7 +344,7 @@ test("5차 ② 일과로 저장된 과거 300레벨을 지우고 265를 넣는 �
     let step = 0;
     return render(function EditPastLevel() {
       const state = useChallengersInput();
-      if (step === 0) state.update(restoreInput(raw, null, state.today));
+      if (step === 0) state.update(restoreInput(raw, state.today));
       else if (step <= values.length) state.previous.edit("level", values[step - 1]);
       step++;
       return createElement(planner.PlannerView, { state, active: 0, open: true });
@@ -365,10 +390,48 @@ test("새 285 계획은 그란디스와 에픽, 스노우 러시를 켜고 익�
   assert.ok(next.includes(copy.expDungeon("앵글러 컴퍼니")));
 });
 
+test("D.Va 스위치는 무료 패스 아래에 있고 사냥 시간·설정·마감일에 따라 안내와 적용 수가 바뀐다", () => {
+  const panel = (huntHalfHours, dvaHunt, date = "2027-01-20") =>
+    expPanel(expScreen({ routine: { huntHalfHours }, expPlan: { events: { dvaHunt } } }, date));
+  const idle = panel(0);
+  const label = "D.Va 사냥 이벤트 하기";
+  assert.ok(idle.includes('role="switch" checked=""/>' + label));
+  assert.ok(idle.indexOf(copy.expPassBoosters) < idle.indexOf(label) && idle.indexOf(label) < idle.indexOf(copy.expSnowRush));
+  assert.ok(idle.includes("1월 20일까지 사냥 500마리마다 부르는 메카와 자폭 경험치를 그날 레벨에 맞춰 더합니다."));
+  assert.ok(idle.includes("자폭은 메이플ID마다 하루 한 번 쌓입니다. 다른 캐릭터로 쓴다면 0으로 적어 주세요."));
+  assert.ok(idle.includes('<p class="ch-warning">하루 사냥 시간을 적어야 메카 경험치가 더해집니다.</p>'));
+  assert.match(idle, /aria-label="하루에 부르는 메카"[^>]*value="10".*?aria-label="하루에 부르는 메카 \+" disabled/);
+  assert.match(idle, /aria-label="하루에 쓰는 자폭"[^>]*value="1".*?aria-label="하루에 쓰는 자폭 \+" disabled/);
+  assert.ok(idle.includes("2개 적용"));
+  const on = panel(1);
+  assert.ok(on.includes("3개 적용") && !on.includes(copy.expDvaWarning));
+  const off = panel(1, false);
+  assert.ok(off.includes('role="switch"/>' + label) && off.includes("2개 적용"));
+  assert.ok(!off.includes(copy.expDvaHelp) && !off.includes(copy.expDvaMechs));
+  const after = panel(1, true, "2027-01-21");
+  assert.ok(!after.includes(label) && after.includes("2개 적용"));
+});
+
+test("D.Va 메카와 자폭은 원천 막대와 하루 합계에 각각 한 번만 더한다", () => {
+  const html = expPanel(expScreen({ character: { level: 297 }, routine: { huntHalfHours: 1 },
+    expPlan: { daily: { grandis: false }, weekly: { epicDungeon: false }, events: { passBoosters: false, snowRush: false },
+      pointsPerWeek: 0, burning: false, challengersBonus: false } }, "2027-01-20"));
+  assert.equal(copy.expAddedNames.dva, "D.Va 이벤트");
+  assert.equal(copy.expShort.dva, "D.Va");
+  assert.ok(html.includes("D.Va 이벤트 <b>"));
+  const share = Number(html.match(/<span data-source="dva"[^>]*flex-grow:([^"]+)"/)[1]);
+  const event = 359_351_932_800 + 242_805_360_000;
+  assert.ok(Math.abs(share - event / (event + 66_598_041_600 * 57)) < 1e-12);
+  const rows = html.match(/<tbody>(.*?)<\/tbody>/)[1];
+  assert.equal(rows.match(/D\.Va /g).length, 1);
+  assert.match(rows, /D\.Va 0\.057<\/td>/);
+  assert.ok(html.includes(copy.expEventMissing));
+});
+
 test("새 기본값의 날짜와 사우나 구매 비교를 285 화면에서 재현한다", () => {
   for (const [saunaHoursPerWeek, day, elapsed] of [[0, "2027-02-07", 52], [48, "2027-01-04", 18]]) {
     const panel = expPanel(expScreen({ character: { level: 262, exp: 0 }, routine: { huntHalfHours: 4, parkRuns: 7 },
-      expPlan: { daily: { grandis: true }, expPass: true, huntPctPer30: 2, saunaHoursPerWeek } }));
+      expPlan: { daily: { grandis: true }, events: { dvaHunt: false }, expPass: true, huntPctPer30: 2, saunaHoursPerWeek } }));
     assert.ok(panel.includes(copy.expReach(day, elapsed)));
     assert.ok(panel.includes(copy.expRow(284, day, elapsed)));
     assert.ok(panel.includes(copy.expRow(285, day, elapsed)));
@@ -393,7 +456,9 @@ test("원천 막대는 8색 이내로 묶고 하루별 합계에는 결정 두 �
   assert.ok(!html.includes(copy.expMissing));
   for (const label of Object.values(copy.expWarmupMissions)) assert.ok(html.includes(label), label);
   const row = html.match(/<tbody><tr>(.*?)<\/tr>/)[1];
-  assert.match(row, /관측 1회.*270 · 8.951%.*<td>500.002<\/td>/);
+  const previous = expPanel(expScreen({ ...input, expPlan: { ...input.expPlan,
+    events: { ...input.expPlan.events, dvaHunt: false } } }));
+  assert.match(previous.match(/<tbody><tr>(.*?)<\/tr>/)[1], /관측 1회.*270 · 8.951%.*<td>500.002<\/td>/);
   for (const key of Object.keys(copy.expAddedNames)) assert.ok(row.includes(copy.expShort[key] + " "), key);
   assert.ok(!row.includes(copy.expOther));
   assert.doesNotMatch(html, /undefined|NaN|Infinity|문구 필요|실측|조사|하루1소재|<sup\b|https?:\/\//);
@@ -404,7 +469,7 @@ test("2월 18일 실제 한국 시각으로 만료 안내와 계산이 함께 �
     const today = "2027-02-18";
     const raw = JSON.stringify({ expPlan: { daily: { grandis: false }, weekly: { epicDungeon: false },
       events: { passBoosters: false }, pointsPerWeek: 0, owned: { frigidCrystal: 1 } } });
-    const input = restoreInput(raw, null, today);
+    const input = restoreInput(raw, today);
     return expPanel(render(function TimeScreen() {
       const state = { ...useChallengersInput(), input, itemTime, today, week: weekOf(today) };
       return createElement(planner.PlannerView, { state, active: 4, open: false });
@@ -459,7 +524,7 @@ test("일과·보스 난이도·직접 받을 결정·관측·가방을 화면�
         case 13: change(fields, copy.expFieldItems.frozenCrystal, 6); break;
         case 14: change(fields, copy.expFieldItems.frigidCrystal, 2); break;
         case 15: {
-          const restored = restoreInput(saved.get("maple-challengers-s5-v1"), null, state.today);
+          const restored = restoreInput(saved.get("maple-challengers-s5-v1"), state.today);
           assert.deepEqual(restored, state.input);
           assert.deepEqual(restored.bossClears, []);
           const { daily, weekly, events, owned } = restored.expPlan;
@@ -516,7 +581,7 @@ test("285에서 공용 일과와 소수 사냥 속도를 편집하면 새로 읽
         case 5: field(copy.expPct).props.change(0.5); break;
         case 6: field(copy.expItemNames.potion279).props.change(3); break;
         case 7: {
-          const restored = restoreInput(saved.get("maple-challengers-s5-v1"), null, state.today);
+          const restored = restoreInput(saved.get("maple-challengers-s5-v1"), state.today);
           assert.deepEqual(restored, state.input);
           assert.deepEqual(restored.routine, { mode: "speed", huntHalfHours: 1, parkRuns: 7 });
           assert.equal(restored.expPlan.huntPctPer30, 0.5);
@@ -680,9 +745,10 @@ test("1. 실제 입력에서 0%를 지우면 예측도 사라지고 재복원할
     assert.equal(step, 6);
     assert.doesNotMatch(html, /ch-result/);
     const key = "maple-challengers-s5-v1";
-    const restored = restoreInput(saved.get(key), saved.get(key + "-lower"), "2026-12-16");
+    const restored = restoreInput(saved.get(key), "2026-12-16");
     assert.deepEqual(restored.speed, { prevLevel: 265, prevExp: null, prevDate: "2026-12-15" });
-    assert.equal(saved.get(key + "-lower"), "highestOnly");
+    assert.equal(saved.has(key + "-lower"), false);
+    assert.equal(JSON.parse(saved.get(key)).lowerDifficulty, "include");
   } finally {
     if (original === undefined) delete globalThis.window;
     else globalThis.window = original;
@@ -716,20 +782,20 @@ test("3. 일과 0판·0시간은 안내만 표시한다", () => {
   assert.doesNotMatch(html, /ch-result|1,000일|닿기 어렵습니다|대략 본 값입니다/);
 });
 
-test("4. 새 화면은 최고 난이도만 세고 기존 개별 저장 키와 본문 설정을 복원한다", () => {
+test("4. 낮은 난이도 점수를 늘 함께 세고 옛 저장값의 끔은 되살리지 않는다", () => {
   const day = "2026-12-25";
-  assert.equal(restoreInput(null, null, day).lowerDifficulty, "highestOnly");
+  assert.equal(restoreInput(null, day).lowerDifficulty, "include");
   for (const setting of ["include", "highestOnly"]) {
-    assert.equal(restoreInput(null, setting, day).lowerDifficulty, setting);
-    assert.equal(restoreInput(JSON.stringify({ lowerDifficulty: setting }), null, day).lowerDifficulty, setting);
+    assert.equal(restoreInput(JSON.stringify({ lowerDifficulty: setting }), day).lowerDifficulty, "include");
   }
   const patch = { bossClears: ["lotus.normal", "lotus.hard"] };
   const bosses = screen(patch, 2);
-  assert.doesNotMatch(bosses, /role="switch"[^>]*checked/);
-  assert.ok(bosses.includes(copy.include + "</label><p>" + copy.includeHelp));
-  assert.match(bosses, /4,500 \/ 5,000점/);
-  assert.match(screen(patch, 3), /보스<\/span><b>400코인/);
-  assert.match(screen({ ...patch, lowerDifficulty: "include" }, 3), /보스<\/span><b>600코인/);
+  assert.doesNotMatch(bosses, /role="switch"/);
+  assert.ok(bosses.includes("<p>" + copy.lower + "</p>"));
+  assert.match(bosses, /4,900 \/ 5,000점/);
+  for (const lowerDifficulty of [undefined, "highestOnly", "include"]) {
+    assert.match(screen({ ...patch, lowerDifficulty }, 3), /보스<\/span><b>600코인/);
+  }
 });
 
 test("5. 소개·예시와 티어별 공지 점수를 보여 주고 실제 첫 입력 후 예시를 지운다", () => {
@@ -791,13 +857,6 @@ test("7. 보스 필수 목표에서 안내 버튼은 잡을 보스 탭으로 이
   }
 });
 
-test("5차 ④ 잡을 보스 스위치 설명 바로 아래에 두 코인의 집계 기준이 나온다", () => {
-  const text = "이 스위치는 보스 코인과 상급 코인에도 똑같이 적용되어, 끄면 코인도 보스마다 가장 높은 난이도 것만 셉니다.";
-  for (const lowerDifficulty of ["highestOnly", "include"]) {
-    assert.ok(screen({ lowerDifficulty }, 2).includes("<p>" + copy.includeHelp + "</p><p>" + text + "</p>"));
-  }
-});
-
 test("8·5차 ⑤ 패스 가격·한도와 사용·해제 조건을 함께 보여 주고 이번 주에는 놓친 횟수만 보인다", () => {
   const text = "패스는 놓친 주간 성장 미션을 나중에 채우는 유료 아이템입니다(10,000 메이플포인트, 시즌 동안 최대 12번). 지난주까지 놓친 주라면 어느 주에나 쓸 수 있고, 채울 수 있는 횟수가 0회일 때는 새로 체크할 수 없지만 이미 패스를 체크한 주는 풀 수 있습니다.";
   for (const html of [screen({}, 3, false, "2026-12-17"), screen({}, 3), screen({ weeks: { 1: { passUsed: true } } }, 3)]) {
@@ -830,7 +889,7 @@ test("10·A. 시작 전 92일은 속도와 일과 모두 12월 17일부터 세�
 test("11. 보스 탭은 체크의 뜻과 입장 전 점수 제외를 안내한다", () => {
   const html = screen({}, 2);
   assert.ok(html.includes("<h2>잡을 보스</h2><p>" + copy.bossHelp + "</p><p>" + copy.bossRule));
-  assert.match(html, /아직 입장 레벨이 안 돼서 점수에 넣지 않습니다\./);
+  assert.ok(html.includes(copy.entryLow(270)) && html.includes(copy.entryLow(280)));
 });
 
 test("12. 티어 사다리의 1,400점은 남은 점수이고 랭킹 위 조건은 순위다", () => {
@@ -844,11 +903,12 @@ test("13. 코인 합계 제목 아래 집계 기준과 상급 코인의 출처�
   assert.ok(screen({}, 3).includes("<h2>지금까지 받은 챌린저스 코인</h2><p>" + copy.coinHelp + "</p>"));
 });
 
-test("14. 차이가 있어도 계산 기준은 한 줄 버튼으로 접혀 있다", () => {
+test("14. 계산 기준은 한 줄 버튼으로 접혀 있고 낮은 난이도 규칙을 확정으로 말한다", () => {
   const html = screen({ character: { level: 262 }, bossClears: ["lotus.hard"] });
-  assert.match(html, /aria-expanded="false" aria-controls="ch-rules">보스 점수 계산 기준에 따라 400점 차이 · 자세히<\/button>/);
+  assert.match(html, /aria-expanded="false" aria-controls="ch-rules">계산 기준 보기<\/button>/);
   assert.match(html, /id="ch-rules" hidden=""/);
-  assert.match(html, /낮은 난이도 점수를 같이 받으면 5,500점, 가장 높은 난이도만 받으면 5,100점입니다\./);
+  assert.match(html, /5,500 \/ 5,000점/);
+  assert.match(html, /<p>높은 난이도를 잡으면 같은 보스의 낮은 난이도 점수와 코인도 함께 받습니다\.<\/p>/);
 });
 
 test("15. 게임에서 먼저 완료한 뒤 주간 미션을 체크하도록 안내한다", () => {
@@ -945,10 +1005,10 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
   assert.match(route, /<h2>잡을 보스 길<\/h2>/);
   assert.deepEqual([...route.matchAll(/aria-pressed="(true|false)">([^<]+)/g)].map(match => match.slice(1)),
     [["true", "점수 낮은 순"], ["false", "횟수 적게"]]);
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 9);
   assert.match(rows[0], /type="checkbox" checked="".*힐데 노멀.*보스 누적 5,000점.*13,100점 남음/);
-  assert.match(rows.at(-2), /윌 하드.*보스 누적 17,000점.*1,100점 남음/);
-  assert.match(rows.at(-1), /더스크 카오스.*보스 누적 19,500점.*0점 남음.*여기까지 잡으면 마스터 달성/);
+  assert.match(rows.at(-2), /루시드 하드.*보스 누적 16,800점.*1,300점 남음/);
+  assert.match(rows.at(-1), /진 힐라 노멀.*보스 누적 18,800점.*0점 남음.*여기까지 잡으면 마스터 달성/);
   assert.equal(route.match(/여기까지 잡으면/g).length, 1);
   assert.equal(route.match(/못 잡아요/g).length, rows.length);
   assert.doesNotMatch(route, /레벨부터 입장/);
@@ -960,12 +1020,13 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
 
   const full = card(screen({ character: { level: 259 }, goal: "ranking", lowerDifficulty: "include" }, 2));
   const missions = full.match(/<li>.*?<\/li>/g);
-  const direct = BOSS_MISSIONS.filter(row => row.boss === "hilde" ||
+  // 힐데는 입장 레벨을 적어 보여 주고, 다른 보스는 들어갈 수 있을 때만 권한다.
+  const direct = BOSS_MISSIONS.filter(row => row.boss === "hilde" || entryLevel(row.id) <= 259 &&
     !BOSS_MISSIONS.some(other => other.boss === row.boss && other.rank > row.rank));
-  assert.equal(missions.length, 23);
+  assert.equal(missions.length, 18);
   assert.deepEqual(missions.map(row => row.match(/<b>([^<]+)<\/b>/)[1]),
     direct.sort((a, b) => a.points - b.points).map(row => bossNames[row.boss] + " " + difficulties[row.difficulty]));
-  assert.match(full, /스우 익스트림.*16,900점.*보스 누적 132,700점/);
+  assert.match(full, /스우 익스트림.*16,900점.*보스 누적 63,700점/);
   const locks = [];
   for (const row of missions) {
     const name = row.match(/<b>([^<]+)<\/b>/)[1];
@@ -981,7 +1042,7 @@ test("보스 탭 첫 카드에 체크, 누적, 남은 점수, 달성선과 제�
 test("보스 길은 점수와 힐데 조건을 구별하고 가정, 빈 길과 부족분을 표시한다", () => {
   const plan = { character: { level: 295 }, goal: "master", lowerDifficulty: "include" };
   const route = input => screen({ ...plan, ...input }, 2).match(/<section class="ch-card ch-route">.*?<\/section>/)[0];
-  assert.match(route({}), /본섭 확인 전.*힐데 노멀.*여기까지 잡으면 마스터 달성/);
+  assert.match(route({}), /힐데 노멀.*여기까지 잡으면 마스터 달성/);
   assert.doesNotMatch(route({}), /여기까지 잡으면 마스터 목표 점수 달성|힐데 노멀 격파 필요/);
   assert.ok(route({ goal: "diamond" }).includes(copy.routeLevel));
   assert.ok(route({ bossClears: ["lotus.extreme", "hilde.normal"] }).includes(copy.routeDone));
