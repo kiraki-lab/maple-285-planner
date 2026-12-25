@@ -65,7 +65,7 @@ test("직업과 파티 조건, 힐데 입장 레벨과 격파 상태를 표시�
     assert.equal(copy.hilde(mode, false), `힐데 ${difficulties[mode]} 격파 필요`);
     assert.equal(copy.hilde(mode, true), `힐데 ${difficulties[mode]} 격파 완료`);
   }
-  assert.equal(copy.entry, `힐데 입장 레벨은 ${entries.join(" · ")}입니다.`);
+  assert.ok(copy.entry.endsWith(`힐데는 ${entries.join(" · ")}입니다.`));
 });
 
 test("보스 없는 다이아몬드 안내는 levelTargets의 레벨과 경험치를 쓴다", () => {
@@ -89,7 +89,7 @@ test("수정 전 화면 문장을 띄어쓰기와 문장 부호까지 보존한�
     choices: "셋 중 하나만 하면 됩니다. 몬스터파크 6회 / 레벨 범위 몬스터 5,000마리 / 심볼 일일 퀘스트 12회",
     resetTime: "목요일 0시에 초기화됩니다. 게임에서 ‘완료하기’를 누른 뒤, 여기에도 체크해 두면 코인 합계에 들어갑니다.",
     hildeTodo: "힐데 노멀은 270레벨부터 들어갈 수 있습니다.",
-    entry: "힐데 입장 레벨은 노멀 270 · 하드 280 · 익스트림 285입니다.",
+    entry: "입장 레벨은 칼로스 265 · 대적자 270 · 카링 275 · 벨로나 280 · 찬란한 흉성 280이고, 힐데는 노멀 270 · 하드 280 · 익스트림 285입니다.",
     diamond: "보스 없이 가려면 294레벨 60%까지 키워야 합니다. 보스 점수를 더하면 필요한 레벨이 내려갑니다.",
     bossRule: "1인 파티로 잡아야 합니다. 연습 모드도 인정됩니다.",
     basis: "테스트 서버 공지 기준 (본 서버 공지는 12/17)",
@@ -153,7 +153,8 @@ test("285 도달일, 미도달과 제외 항목은 한국 날짜와 경과일을
   assert.equal(copy.expMiss(284, 48), "시즌 안에 285는 어렵습니다. 3월 17일에 약 284레벨 48%");
   assert.equal(copy.expRow(270, "2026-12-20", 3), "270레벨 · 12월 20일(일) · 3일 뒤");
   assert.equal(copy.expEarly, LEVEL_MISSIONS[0].level + "레벨부터 계산합니다.");
-  assert.equal(copy.expMissing, "D.Va 사냥 이벤트(1월 20일까지)와 VIP 버프는 넣지 않았습니다. 실제로는 이보다 빨라집니다.");
+  assert.equal(copy.expMissing, "VIP 버프는 넣지 않았습니다. 실제로는 이보다 빨라집니다.");
+  assert.equal(copy.expEventMissing, "VIP 버프는 양을 알 수 없어 넣지 않았습니다. 주간 보스는 직접 고른 경우에만 어림값을 더합니다.");
   assert.deepEqual(Object.values(copy.expTags), ["공지 확인", "게임 화면 확인", "계산식"]);
   assert.deepEqual(Object.values(copy.expItemNames), ["블루베리 농장 입장권", "상급 EXP 교환권", "VIP 사우나 이용권",
     "경험치 4배 쿠폰(30분)", "성장의 비약(200~269)", "성장의 비약(200~279)", "하이퍼 성장의 비약(284)"]);
@@ -193,7 +194,9 @@ test("일퀘·주간·이벤트와 결정의 모든 가정에 표시할 수 있�
     });
     for (const key of r.assumptions) keys.add(key);
   }
-  for (const key of ["dailyAndWeeklyOrder", "earlyGrandisEstimate", "weeklyOnFirstDayThenThursday",
+  assert.equal(expAssumptions.dvaHunt, "D.Va 이벤트는 메카 한 번에 부스터가 40%, 이어서 마이크로 미사일이 20%로 나오는 것까지 평균으로 넣었습니다. 추가 경험치는 붙지 않습니다.");
+  assert.equal(expAssumptions.dvaBomb, "자폭은 메카로 게이지가 100% 찬 날에 바로 쓴다고 봅니다.");
+  for (const key of ["dvaHunt", "dvaBomb", "dailyAndWeeklyOrder", "earlyGrandisEstimate", "weeklyOnFirstDayThenThursday",
     "weeklyAlreadyDone", "highestFreeDungeon", "earlyExtremeEstimate", "personalBossEstimate",
     "separateFieldItems", "frozenLikeBooster", "frigidNoBonuses", "crystalExpiry", "freePassBoosters",
     "manualSnowRush", "automaticSnowRush", "lastSnowMap", "snowAlreadyDone", "steamTuning",

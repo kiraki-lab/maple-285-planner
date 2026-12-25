@@ -25,6 +25,7 @@ export type ExpInput = {
   weekly: { epicDungeon: boolean; extremePark: boolean; bosses: string[]; skipWeek: number };
   events: {
     passBoosters: boolean;
+    dvaHunt: { enabled: boolean; mechs: number; bombs: number };
     snowRush: { enabled: boolean; manual: boolean; weeklyFrozen: number; weeklyFrigid: number; skipWeek: number };
     steamEngine: boolean;
     whiteArcus: { enabled: boolean; completed: number; thisWeek: number; week: number; useCoupons: boolean };
@@ -43,23 +44,23 @@ type Input = {
   bossClears: string[];
   bossSkips: string[];
   seasonDone: string[];
-  lowerDifficulty: "include" | "highestOnly";
+  lowerDifficulty: "include";
 };
 
-const assumptionKey = SAVED_INPUT_KEY + "-lower";
+// Left by the removed payout switch. Never read it; only reset clears it.
+const oldLowerKey = SAVED_INPUT_KEY + "-lower";
 const previewKey = SAVED_INPUT_KEY + "-preview";
 export const exceedsPredictionLimit = (level: number | null) => level !== null && level > 299;
 
-export function restoreInput(raw: string | null, lower: string | null, today: string): Input {
+export function restoreInput(raw: string | null, today: string): Input {
   const saved = parse(raw, today);
   // A blocked routine opens the record editor. Keep it open when the level is cleared.
   if (exceedsPredictionLimit(saved.speed.prevLevel)) saved.routine.mode = "speed";
-  const setting = lower === "include" || lower === "highestOnly" ? lower : saved.lowerDifficulty;
   return { ...saved, expPlan: editorExpPlan(saved, today) as ExpInput, weeks: saved.weeks as Input["weeks"],
-    lowerDifficulty: setting === "include" ? setting : "highestOnly" };
+    lowerDifficulty: "include" };
 }
 const previewDate = addDays(MISSION_START, -1);
-const defaults = () => restoreInput(null, null, previewDate);
+const defaults = () => restoreInput(null, previewDate);
 export { kstToday };
 
 export function canToggleWeek(week: number, index: number, key: keyof Week, entry: Week | undefined, available: number) {
@@ -108,7 +109,7 @@ export function useChallengersInput() {
       try {
         const storage = window.localStorage;
         const raw = storage.getItem(SAVED_INPUT_KEY);
-        const restored = restoreInput(raw, storage.getItem(assumptionKey), day);
+        const restored = restoreInput(raw, day);
         setInput(restored);
         const checked = storage.getItem(previewKey) === "true";
         setPreviewDone(checked);
@@ -146,7 +147,6 @@ export function useChallengersInput() {
     setInput(next);
     try {
       window.localStorage.setItem(SAVED_INPUT_KEY, serialize(next, today));
-      window.localStorage.setItem(assumptionKey, next.lowerDifficulty);
     } catch {
       setStorageError(true);
     }
@@ -206,7 +206,7 @@ export function useChallengersInput() {
     setPreviewDone(false);
     try {
       window.localStorage.removeItem(SAVED_INPUT_KEY);
-      window.localStorage.removeItem(assumptionKey);
+      window.localStorage.removeItem(oldLowerKey);
       window.localStorage.removeItem(previewKey);
     } catch {
       setStorageError(true);

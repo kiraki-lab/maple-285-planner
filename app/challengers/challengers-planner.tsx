@@ -3,17 +3,18 @@
 import { useState } from "react";
 import { assetUrl } from "../asset-url";
 import { addDays, weekOf, weekRange, weeklyProgress } from "@/lib/challengers-calendar.mjs";
-import { bossRoute, canEnterBoss, levelScore, levelTargets, scoreGoal, omissions, coinTotals } from "@/lib/challengers-score.mjs";
+import { bossRoute, levelScore, levelTargets, scoreGoal, omissions, coinTotals } from "@/lib/challengers-score.mjs";
+import { canEnter, entryLevel, openAt } from "@/lib/challengers-entry.mjs";
 import { predictSpeed, predictRoutine } from "@/lib/challengers-growth.mjs";
 import { planExp } from "@/lib/challengers-exp-plan.mjs";
 import {
-  CRYSTAL_END, HOURS_PER_DAY, SNOW_RUSH, WARMUP_REWARDS, WEEKLY_BOSS_LIMIT, WHITE_ARCUS, WINTER_END,
+  CRYSTAL_END, DVA_HUNT, HOURS_PER_DAY, SNOW_RUSH, WARMUP_REWARDS, WEEKLY_BOSS_LIMIT, WHITE_ARCUS, WINTER_END,
   epicDungeon, grandisRegion, snowWeekOf, weeklyBossRaw,
 } from "@/lib/challengers-exp-sources.mjs";
 import { PERSONAL_BOSS_TABLE } from "@/lib/personal-data.mjs";
 import { blueberryRawForLevel, itemConversionRequiredExperience } from "@/lib/exp-tables";
 import {
-  BOSS_MISSIONS, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS, WEEKLY, MISSION_START, MISSION_END, GROWTH_END,
+  BOSS_MISSIONS, DVA_HUNT_END, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS, WEEKLY, MISSION_START, MISSION_END, GROWTH_END,
 } from "@/lib/challengers-s5-data.mjs";
 import { bossNames, coins, copy, difficulties, expAssumptions, messages, n, points, tierNames } from "@/lib/challengers-copy.mjs";
 import { EXP_RULES, maxOwned, OBSERVATION_DAYS } from "@/lib/challengers-saved.mjs";
@@ -39,7 +40,8 @@ const bossGroups = unique(bossRows.map(row => row.boss));
 const categories = unique(seasonRows.map(row => row.category));
 const tabIds = ["week", "tiers", "bosses", "coins", "exp"];
 
-function calculate({ input, weeks, today, week }: PlannerState) {
+function calculate({ input: saved, weeks, today, week }: PlannerState) {
+  const input: PlannerState["input"] = openAt(saved);
   const { character, goal } = input;
   const early = character.level < 260;
   const tier = tierRows.find(row => row.id === goal)!;
@@ -54,8 +56,7 @@ function calculate({ input, weeks, today, week }: PlannerState) {
   // Keep checked boss rewards fixed. Never infer a boss clear date from EXP.
   const forecast = levelRows.find(row =>
     levelScore(row.level, row.exp).points + score.boss.points >= tier.points);
-  const difference = score.boss.totals.include - score.boss.totals.highestOnly;
-  return { early, tier, score, weekly, totals, skip, minimum, next, forecast, difference };
+  return { early, tier, score, weekly, totals, skip, minimum, next, forecast };
 }
 type Props = StateProps & { plan: ReturnType<typeof calculate> };
 
@@ -241,7 +242,7 @@ function Ladder({ plan, state }: Props) {
     {tierRows.map((tier, i) => {
       const active = tier.id === state.input.goal;
       const { target, bossPoints } = targets[i];
-      const result = scoreGoal({ ...state.input, goal: tier.id });
+      const result = scoreGoal({ ...openAt(state.input), goal: tier.id });
       return <button key={tier.id} className="ch-rung" aria-pressed={active} onClick={() => state.update({ goal: tier.id })}>
         <span className="ch-dot" aria-hidden="true">{result.status === "reached" ? "✓" : ""}</span>
         <span><b>{tiers[tier.id]}</b><span className="ch-note">{points(tier.points)} · {target ?
@@ -258,7 +259,7 @@ function Ladder({ plan, state }: Props) {
 function BossRoute({ state, plan }: Props) {
   const { input, toggle, toggleBossSkip } = state;
   const [order, setOrder] = useState<"easy" | "fewest">("easy");
-  const route = bossRoute({ ...input, order });
+  const route = bossRoute({ ...openAt(input), order });
   const gate = "needsLevel" in route ? route.needsLevel : undefined;
   const remainingHilde = route.current.status === "scoreOnly" && route.status === "reached"
     ? route.rows.find(row => !row.done && !row.locked && row.boss === "hilde") : undefined;
@@ -290,7 +291,6 @@ function BossRoute({ state, plan }: Props) {
           <div className="ch-split">
             <b>{copy.routeTotal(row.cumulative)}</b>
             <span>{copy.remaining(row.remaining)}</span>
-            {row.assumptionMatters && <small>{copy.routeBadge}</small>}
           </div>
           {row.reaches && <strong>{copy.routeReached(name)}</strong>}
           {row.scoreReached && !row.reaches && !row.done && !row.locked && !route.rows[index - 1]?.scoreReached &&
@@ -321,25 +321,18 @@ function Bosses(props: Props) {
 }
 
 function BossChecklist({ state }: StateProps) {
-  const { input, update, toggle } = state;
-  const include = input.lowerDifficulty === "include";
+  const { input, toggle } = state;
   return <section className="ch-card">
     <h2>{copy.tabs[2]}</h2>
-    <p>{copy.bossHelp}</p><p>{copy.bossRule}</p><p>{copy.entry}</p>
-    <label className="ch-check">
-      <input type="checkbox" role="switch" checked={include}
-        onChange={() => update({ lowerDifficulty: include ? "highestOnly" : "include" })} />{copy.include}
-    </label>
-    <p>{copy.includeHelp}</p>
-    <p>{copy.includeCoinHelp}</p>
+    <p>{copy.bossHelp}</p><p>{copy.bossRule}</p><p>{copy.lower}</p><p>{copy.entry}</p>
     {bossGroups.map(boss => <fieldset className="ch-group" key={boss}>
       <legend>{bosses[boss]}</legend>
       {bossRows.filter(row => row.boss === boss).map(row => {
-        const allowed = canEnterBoss(row.id, input.character.level);
+        const allowed = canEnter(row.id, input.character.level);
         return <label className={allowed ? "ch-check" : "ch-check ch-warning"} key={row.id}>
           <input type="checkbox" checked={input.bossClears.includes(row.id)} onChange={() => toggle("bossClears", row.id)} />
           {modes[row.difficulty]}
-          {allowed ? <strong>{points(row.points)} · {coins(row.coins)}</strong> : <b className="ch-error">{copy.entryLow}</b>}
+          {allowed ? <strong>{points(row.points)} · {coins(row.coins)}</strong> : <b className="ch-error">{copy.entryLow(entryLevel(row.id))}</b>}
         </label>;
       })}
     </fieldset>)}
@@ -479,14 +472,18 @@ function ExpRoutines({ state, edit }: StateProps & { edit: ExpEdit }) {
 
 function ExpEvents({ state, edit }: StateProps & { edit: ExpEdit }) {
   const { events, daily } = state.input.expPlan;
-  const { snowRush: snow, whiteArcus: white, warmup } = events;
+  const { dvaHunt: dva, snowRush: snow, whiteArcus: white, warmup } = events;
+  const hunting = state.input.routine.huntHalfHours > 0;
   const day = planStart(state.today);
   const map = snowWeekOf(day);
   const week = weekOf(day);
   const winter = day <= WINTER_END;
-  const active = [events.passBoosters, winter && snow.enabled, winter && events.steamEngine,
+  const showDva = day <= DVA_HUNT_END;
+  const active = [events.passBoosters, showDva && dva.enabled && hunting && dva.mechs,
+    winter && snow.enabled, winter && events.steamEngine,
     winter && white.enabled, winter && daily.desertSnowHours, warmup.newCharacter && warmup.missions.length].filter(Boolean);
   const setEvent = (patch: Partial<ExpInput["events"]>) => edit({ events: { ...events, ...patch } });
+  const setDva = (patch: Partial<typeof dva>) => setEvent({ dvaHunt: { ...dva, ...patch } });
   const setSnow = (patch: Partial<typeof snow>) => setEvent({ snowRush: { ...snow, ...patch } });
   const thisWeek = white.week === week ? white.thisWeek : 0;
   const setWhite = (patch: Partial<typeof white>) => {
@@ -497,6 +494,18 @@ function ExpEvents({ state, edit }: StateProps & { edit: ExpEdit }) {
   return <details className="ch-card ch-category ch-exp-events">
     <summary>{copy.expEvents}<span className="ch-note">{copy.expEventCount(active.length)}</span></summary>
     <ExpSwitch label={copy.expPassBoosters} checked={events.passBoosters} change={passBoosters => setEvent({ passBoosters })} />
+    {showDva && <div className="ch-exp-event">
+      <ExpSwitch label={copy.expDvaHunt} checked={dva.enabled} change={enabled => setDva({ enabled })} />
+      {dva.enabled && <>
+        <p>{copy.expDvaHelp}</p>
+        <ExpNumber label={copy.expDvaMechs} value={dva.mechs} max={DVA_HUNT.mechsPerDay} step={1}
+          change={mechs => setDva({ mechs })} />
+        <ExpNumber label={copy.expDvaBombs} value={dva.bombs} max={DVA_HUNT.bombsPerDay} step={1}
+          change={bombs => setDva({ bombs })} />
+        <p>{copy.expDvaBombHelp}</p>
+        {!hunting && <p className="ch-warning">{copy.expDvaWarning}</p>}
+      </>}
+    </div>}
     {winter ? <>
       <div className="ch-exp-event">
         <ExpSwitch label={copy.expSnowRush} checked={snow.enabled} change={enabled => setSnow({ enabled })} />
@@ -616,9 +625,9 @@ function ExpDaily({ state, edit }: StateProps & { edit: ExpEdit }) {
 function groupExp(sources: Record<string, number>) {
   const { hunt, park, blueberry, adv, sauna, saunaBought = 0, potion269 = 0, potion279 = 0, hyperPotion = 0,
     grandis = 0, epicDungeon = 0, extremePark = 0, bosses = 0, frozenCrystal = 0, frigidCrystal = 0,
-    booster = 0, desertSnow = 0 } = sources;
+    booster = 0, desertSnow = 0, dvaMech = 0, dvaBomb = 0 } = sources;
   return { hunt, park, blueberry, adv, sauna: sauna + saunaBought, potion: potion269 + potion279 + hyperPotion,
-    grandis, epicDungeon, extremePark, bosses, frozenCrystal, frigidCrystal, booster, desertSnow };
+    grandis, epicDungeon, extremePark, bosses, frozenCrystal, frigidCrystal, booster, desertSnow, dva: dvaMech + dvaBomb };
 }
 const sourceNames = { ...copy.expNames, ...copy.expAddedNames };
 type SourceKey = keyof typeof sourceNames;
@@ -685,7 +694,7 @@ function ExpBasis({ result, exp, edit }: { result: ExpResult; exp: ExpInput; edi
   const official = [expAssumptions.saunaNormalSpeed, expAssumptions.finalDayItemsOnlyBefore02];
   return <details className="ch-card ch-category">
     <summary>{copy.expBasis}</summary>
-    <p className="ch-warning">{Object.keys(copy.expAddedNames).some(key => key in result.totals) ?
+    <p className="ch-warning">{"dvaMech" in result.totals || Object.keys(copy.expAddedNames).some(key => key in result.totals) ?
       copy.expEventMissing : copy.expMissing}</p>
     <ExpSwitch label={copy.expWorld} checked={exp.challengersBonus} change={challengersBonus => edit({ challengersBonus })} />
     <ul className="ch-exp-basis">
@@ -755,17 +764,14 @@ function ExpPlan({ state }: StateProps) {
   </div>;
 }
 
-function Assumptions({ state, plan }: Props) {
+function Assumptions() {
   const [expanded, setExpanded] = useState(false);
-  const { score, difference } = plan;
-  const include = state.input.lowerDifficulty === "include";
   return <div className="ch-assumptions">
     <button aria-expanded={expanded} aria-controls="ch-rules" onClick={() => setExpanded(!expanded)}>
-      {score.assumptionMatters ? copy.difference(difference) : copy.assumption}
+      {copy.assumption}
     </button>
     <div id="ch-rules" hidden={!expanded}>
-      <p>{copy.include} · <b>{include ? copy.on : copy.off}</b></p>
-      {score.assumptionMatters && <p>{copy.comparison(score.level.points + score.boss.totals.include, score.level.points + score.boss.totals.highestOnly)}</p>}
+      <p>{copy.lower}</p>
       <p>{copy.basis} · {copy.noPrice}</p>
     </div>
   </div>;
@@ -822,7 +828,7 @@ export function PlannerView({ state, active, setActive, open, setOpen }: StatePr
         <Progress plan={plan} state={state} open={open} expand={() => setOpen(!open)} />
         <div className="ch-dock">
           <div className="ch-tools">
-            <Assumptions plan={plan} state={state} />
+            <Assumptions />
             <button className="ch-link" onClick={clear}>{copy.clear}</button>
           </div>
           <nav role="tablist" aria-label={copy.tabLabel}>

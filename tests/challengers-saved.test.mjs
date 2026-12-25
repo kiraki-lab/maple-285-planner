@@ -46,8 +46,7 @@ test("old rules keep valid direct checks once and refresh the version", () => {
   assert.equal(result.rulesVersion, "tw-1.2.209");
   assert.deepEqual(result.bossClears, ["lotus.hard"]);
   assert.deepEqual(result.seasonDone, ["genesis1"]);
-  assert.equal(scoreGoal(result).total, 4500);
-  assert.equal(scoreGoal({ ...result, lowerDifficulty: "include" }).total, 4900);
+  assert.equal(scoreGoal(result).total, 4900);
 });
 
 test("round trip stores inputs only and preserves a fixed previous date", () => {
@@ -124,8 +123,7 @@ test("saved Hilde checks revive at entry and 300 and 350 retain both level field
   assert.deepEqual(plan.bossClears, ["hilde.extreme"]);
   assert.equal(scoreGoal(plan).boss.points, 0);
   const eligible = { ...plan, character: { level: 285 } };
-  assert.equal(scoreGoal(eligible).boss.points, 13000);
-  assert.equal(scoreGoal({ ...eligible, lowerDifficulty: "include" }).boss.points, 27000);
+  assert.equal(scoreGoal(eligible).boss.points, 27000);
   for (const level of [300, 350]) {
     const restored = parse(serialize({ character: { level, exp: 10 }, speed: { prevLevel: level } }));
     assert.deepEqual(restored.character, { level, exp: 10 });
@@ -134,12 +132,12 @@ test("saved Hilde checks revive at entry and 300 and 350 retain both level field
   }
 });
 
-test("저장 기본은 최고 난이도 하나이고 명시한 설정은 양쪽 모두 유지한다", () => {
+test("낮은 난이도 점수는 저장값과 상관없이 늘 함께 센다", () => {
   for (const value of [undefined, null, "", "bad", "highestOnly", "include"]) {
     const input = parse(serialize({ lowerDifficulty: value }));
-    assert.equal(input.lowerDifficulty, value === "include" ? "include" : "highestOnly");
+    assert.equal(input.lowerDifficulty, "include");
   }
-  assert.equal(parse(null).lowerDifficulty, "highestOnly");
+  assert.equal(parse(null).lowerDifficulty, "include");
   assert.equal(scoreGoal({ character: { level: 260 }, bossClears: ["lotus.hard"], goal: "gold" }).total, 4900);
 });
 
@@ -216,6 +214,7 @@ test("새 편집기는 일퀘와 에픽을 켜고 옛 285 저장은 예전 도�
   assert.equal(fresh.events.snowRush.enabled, true);
   assert.equal(fresh.events.snowRush.manual, false);
   assert.equal(fresh.events.passBoosters, true);
+  assert.deepEqual(fresh.events.dvaHunt, { enabled: true, mechs: 10, bombs: 1 });
   assert.equal(fresh.events.whiteArcus.enabled, false);
   for (const k of ["frozenCrystal", "frigidCrystal", "booster"]) assert.equal(fresh.owned[k], 0);
   const saved = parse(JSON.stringify({ expPlan: { ...defaultExpPlan, expPass: true, huntPctPer30: 2 } }), today);
@@ -224,6 +223,7 @@ test("새 편집기는 일퀘와 에픽을 켜고 옛 285 저장은 예전 도�
   assert.equal(old.weekly.epicDungeon, false);
   assert.equal(old.events.snowRush.enabled, false);
   assert.equal(old.events.passBoosters, false);
+  assert.deepEqual(old.events.dvaHunt, { enabled: false, mechs: 10, bombs: 1 });
   const restored = parse(serialize({ ...saved, expPlan: old }, today), today).expPlan;
   assert.deepEqual(restored, old);
   const r = planExp({ current: { level: 262, date: today }, owned: old.owned, events: old.events,
@@ -241,7 +241,7 @@ test("일퀘·주간·이벤트와 추가 보유 수량은 저장하고 가정·
   expPlan.daily.desertSnowHours = 1.25;
   expPlan.weekly = { epicDungeon: false, extremePark: true, bosses: ["lotus-hard", "damien-hard"], skipWeek: 1 };
   expPlan.events = {
-    passBoosters: false, steamEngine: true,
+    passBoosters: false, steamEngine: true, dvaHunt: { enabled: false, mechs: 4, bombs: 0 },
     snowRush: { enabled: true, manual: true, weeklyFrozen: 5, weeklyFrigid: 1, skipWeek: 1 },
     whiteArcus: { enabled: true, completed: 5, thisWeek: 5, week: 1, useCoupons: true },
     warmup: { newCharacter: true, missions: ["fifth", "level250", "lucid"] },
@@ -260,6 +260,23 @@ test("일퀘·주간·이벤트와 추가 보유 수량은 저장하고 가정·
   assert.equal(next.events.whiteArcus.week, 0);
   assert.deepEqual(next.weekly.bosses, expPlan.weekly.bosses);
   assert.deepEqual(next.owned, expPlan.owned);
+});
+
+test("D.Va · 설정 없는 기존 이벤트에는 기본값을 더하고 잘못된 항목만 복구한다", () => {
+  const today = "2026-12-23";
+  for (const [dvaHunt, enabled, mechs, bombs] of [
+    [undefined, true, 10, 1], [false, false, 10, 1], [true, true, 10, 1],
+    [{ mechs: 0, bombs: 0 }, true, 0, 0], [{ enabled: "false", mechs: 5, bombs: 0 }, true, 5, 0],
+    [{ enabled: false, mechs: 11, bombs: 0 }, false, 10, 0], [{ mechs: 4, bombs: 0.5 }, true, 4, 1],
+  ]) {
+    const expPlan = { events: { passBoosters: false, steamEngine: true, dvaHunt }, owned: { booster: 7 } };
+    const saved = parse(JSON.stringify({ expPlan }), today);
+    assert.deepEqual(saved.expPlan.events.dvaHunt, { enabled, mechs, bombs });
+    assert.equal(saved.expPlan.events.passBoosters, false);
+    assert.equal(saved.expPlan.events.steamEngine, true);
+    assert.equal(saved.expPlan.owned.booster, 7);
+    assert.deepEqual(parse(serialize(saved, today), today), saved);
+  }
 });
 
 test("미래 일과·지도·관측 주차를 저장소에서도 정리해 다음 목요일에 되살리지 않는다", () => {
