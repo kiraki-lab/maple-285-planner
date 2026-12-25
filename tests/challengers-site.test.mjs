@@ -57,7 +57,7 @@ test("서버 첫 화면은 시즌5 진행 카드와 이번 주 할 일, 가정, 
   for (const text of ["챌린저스 시즌5 플래너", "다른 계산기", "시즌 시작 전이라 1주차 기준으로 미리 보여 드립니다.",
     "브론즈까지", "2,000점", "3,000 / 5,000점", "보스를 안 잡아도 267레벨이면 됩니다",
     "내 속도로 며칠 걸릴지 계산하기", "이번 주 할 일", "261레벨 달성", "1,500코인", "점수 없음",
-    "안 해도 되는 것", "계산 기준 보기", "테스트 서버 공지 기준 (본 서버 공지는 12/17)"]) assert.ok(html.includes(text), text);
+    "안 해도 되는 것", "계산 기준 보기", "본 서버 공지(12/17) 기준"]) assert.ok(html.includes(text), text);
   assert.doesNotMatch(html, /챌섭 계산기|260→280|버닝 비욘드|공지 확인 전/);
   assert.match(html, /inputMode="numeric"/i);
   assert.match(html, /inputMode="decimal"/i);
@@ -924,7 +924,7 @@ test("16. 네 탭과 두 예측에 줄임말·내부 용어·영어 코드명이
       const text = [html.replace(/<[^>]+>/g, " "), ...labels].join(" ");
       assert.doesNotMatch(text, /셔요|원장|레인|엔진|테섭|챌섭|도핑|하위 포함|최고만|undefined|null/);
       assert.doesNotMatch(text.replaceAll("HEXA", "").replace(/스탯I{1,3}V?/g, "").replaceAll("n%", ""), /[A-Za-z]/);
-      assert.ok(text.includes("테스트 서버 공지 기준 (본 서버 공지는 12/17)"));
+      assert.ok(text.includes("본 서버 공지(12/17) 기준"));
     }
   }
 });
