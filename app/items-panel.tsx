@@ -47,7 +47,6 @@ export default function ItemsPanel({ state, counts, onCountChange }: {
   const gain = (result.level - result.startLevel) * 100 + result.exp - result.startExp;
 
   return <section className="standalone-panel tab-panel efficiency-screen" id="items-panel" role="tabpanel" aria-labelledby="items-tab">
-    <ExpEfficiencyPanel state={state} />
     <section className="item-conversion-panel" aria-labelledby="item-conversion-title">
       <div className="item-conversion-head">
         <div><span>보유 보상 · 획득량 환산</span><h2 id="item-conversion-title">전부 쓰면 어디까지 오르나요?</h2><p>지금 쓸 수 있는 아이템 수량을 아래에 넣어 주세요. 레벨이 오르면 다음 아이템은 새 레벨 기준으로 계산해요.</p></div>
@@ -89,5 +88,6 @@ export default function ItemsPanel({ state, counts, onCountChange }: {
         <a href="https://maplescouter.com/ko/exp/item" target="_blank" rel="noreferrer">메이플스카우터 소비아이템 환산과 대조</a>
       </div>
     </section>
+    <ExpEfficiencyPanel state={state} />
   </section>;
 }
