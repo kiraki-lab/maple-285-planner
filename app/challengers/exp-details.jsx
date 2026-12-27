@@ -1,6 +1,3 @@
-import { useMemo } from "react";
-import { dayNumber } from "../../lib/challengers-calendar.mjs";
-import { MISSION_END } from "../../lib/challengers-s5-data.mjs";
 import { compareExpProducts, previewInventory } from "../../lib/challengers-exp-plan.mjs";
 import { MOB_BASE_EXP } from "../../lib/personal-data.mjs";
 import { DECEMBER, itemSource, measuredRate } from "./exp-input.mjs";
@@ -12,72 +9,8 @@ import { Go, Icon, Modal, Note, Open, Pair, usePlanner } from "./exp-ui";
 import { impact, settingId, sourceRows } from "./exp-routine";
 import { GoldCalendar, Stock } from "./exp-weeks";
 
-function AlternateTarget() {
-  const context = usePlanner();
-  const { s, plan } = context;
-  const next = s.goal === 280 && s.level < 280;
-  const alt = next ? firstArrival(context, 285) : plan.reachBy280;
-  const label = alt.days === 0 ? "이미 달성" : alt.date ? koDate(alt.date) + (next ? "" : " " + weekDay(alt.date)) :
-    next ? "시즌 뒤" : "시즌 내 미달";
-  return <div className="decBanner"><Open id="result" className="">
-    <span><Icon name="cal" size={16} />{next ? "다음 목표" : plan.dec31 ? "12월 31일" : "도달일"}</span>
-    <strong>Lv.{next ? 285 : 280} 도달일</strong><b data-result="alternate">{label}</b>
-    <em>{next ? "마감 때 " + point(plan.seasonEnd) : alt.days === 0 ? "Lv." + s.level + "에서 시작" :
-      alt.days ? alt.days + "일째" : "3/17 " + point(plan.seasonEnd)}</em>
-  </Open></div>;
-}
-function DecemberTime({ data, early = false }) {
-  return <Open id="dec" className={"decItem" + (data && !data.reached ? " short" : "")}>
-    <small>{early ? "12/31 새벽 2시 전 · 크림슨" : "12/31 밤 · 검은 마법사"}</small>
-    <b data-result={early ? "early" : "night"}>{data ? point(data) : "마감 지남"}</b>
-    <em>{data && (!data.reached ? "280까지 " + pct(data.missingPercent) + " 부족" : early ? "입장할 수 있어요" : "280 달성 예상")}</em>
-  </Open>;
-}
-function RequiredTime() {
-  const { s, plan } = usePlanner();
-  const need = useMemo(() => minimumHunt(s), [s]);
-  return <section id="december" className="afterDecember" aria-label="하루 필요한 사냥 시간">
-    <AlternateTarget />
-    <Open id="minimum" className="decItem">
-      <small>하루 필요한 사냥 시간</small><b data-result="minHunt">{need ? minutes(need.hunt * 30) : "하루 안에 부족"}</b>
-      <em>Lv.{s.goal} 목표 · 30분 단위</em>
-    </Open>
-    <Open id="hunt" className="decItem">
-      <small>내 사냥 시간</small><b>{minutes(s.hunt * 30)}</b><em>하루 사냥 설정 <Icon name="right" size={11} /></em>
-    </Open>
-    <Open id="minimum" className="decItem needed">
-      <small>3/17 마감까지</small><b>{!need ? "다른 일과 필요" : need.hunt > s.hunt ? minutes((need.hunt - s.hunt) * 30) + " 추가" :
-        plan.target.date ? "목표 달성 가능" : "사냥 시간 조정"}</b>
-      <em>{dayNumber(MISSION_END) - dayNumber(s.date) + 1}일 남음</em>
-    </Open>
-  </section>;
-}
 const threshold = (n, full = false) => n == null ? "278에서 미달" : n === 0 ? "0%부터 280" :
   (full || n > 99 ? pct(n, 3) : Math.ceil(n) + "%") + (full ? " 이상" : " 이상이면 280");
-
-export function Checkpoints() {
-  const { s, plan, days } = usePlanner();
-  if (!plan.dec31) return <RequiredTime />;
-  const { before02, byMidnight } = plan.dec31;
-  const pass = days.find(d => d.date === DECEMBER)?.grants.filter(g => ["exp", "premium", "free"].includes(g.origin)) ?? [];
-  const first = pass.find(g => g.key === "blueberry") ?? pass[0];
-  const n = sum(pass.filter(g => g.key === first?.key).map(g => g.count));
-  const dawn = before02?.minimumStart278;
-  return <section id="december" aria-label="12월 31일의 280레벨 예상">
-    <AlternateTarget />
-    <DecemberTime data={before02} early /><DecemberTime data={byMidnight} />
-    <Open id="dec" className="decItem needed">
-      {s.level >= 280 ? <>
-        <small>목요일 패스 보상</small><b>{s.pass ? byMidnight.passLevel + "단계" : "참여 안 함"}</b>
-        <em>{first ? names[first.key] + " " + quantity(first.key, n) + " 등" : "추가 보상 없음"}</em>
-      </> : <>
-        <small>12/30 밤에 Lv.278이라면</small><b data-result="threshold">{threshold(byMidnight.minimumStart278)}</b>
-        <em>{!before02 ? "첫날 02시 지남" : dawn == null ? "새벽은 278에서 미달" :
-          "새벽 2시 전은 " + (dawn > 99 ? pct(dawn, 3) : Math.ceil(dawn) + "%")}</em>
-      </>}
-    </Open>
-  </section>;
-}
 
 function ResultDetails({ average }) {
   const context = usePlanner();
@@ -102,7 +35,7 @@ function ResultDetails({ average }) {
     <Pair label="시작">{koDate(s.date)} · Lv.{s.level} {pct(s.exp, 3)}</Pair>
     <Pair label="일과를 반영한 첫날">{point(days[0])}</Pair>
     {[...new Set([s.goal, 280, 285])].map(lv => <Pair label={"Lv." + lv + " 도달일"} key={lv}>{targetText(firstArrival(context, lv))}</Pair>)}
-    <Pair label="하루 평균">{plus(averageDailyPercent)}</Pair>
+    <Pair label="하루 평균"><Open id="average">{plus(averageDailyPercent)}</Open></Pair>
     <Pair label="버닝 추가">{sum(days.map(d => d.bonusLevels))}레벨</Pair>
     {!target.date && <>
       <h3>목표까지 남은 양</h3>
@@ -139,6 +72,7 @@ function DecemberSummary({ data, title, early }) {
   return <>
     <h3>{title}</h3>
     <Pair label="예상 레벨">{point(data)}</Pair>
+    {!data.reached && data.missingPercent > 100 && <p className="helper gap8">Lv.{data.level}에서 {pct(100 - data.percent)}를 채운 뒤 경험치 바를 {Math.round((data.missingPercent + data.percent - 100) / 100)}번 더 채우면 280입니다.</p>}
     <Pair label="280까지 더 필요한 게이지">{data.reached ? "달성" : pct(data.missingPercent, 3)}</Pair>
     {!data.reached && <Pair label="남은 경험치">{raw(data.missingExp)}</Pair>}
     {s.level < 280 && <Pair label="12/30 밤 278에서 필요한 비율">{threshold(data.minimumStart278, true)}</Pair>}
@@ -208,7 +142,7 @@ function SourceDetails({ source }) {
   const formula = {
     hunt: s.measured ? "직접 잰 30분 " + pct(s.measured, 3) + "를 현재 조건과 레벨에 맞게 환산합니다. 지금은 " + pct(measuredRate(s), 3) + "입니다. 쿠폰을 다시 더하지 않습니다." :
       "30분마다 " + fmt(s.kills) + "마리 × " + fmt(MOB_BASE_EXP[s.level]) + " × 1.2 × (1 + 추가 " + fmt(field + rates.hunt, 1) + "% + 쿠폰)입니다.",
-    park: "한 판 " + raw(amounts.park) + " · 일요일 " + sunday + "%, 콘텐츠 추가 " + rates.park + "%입니다. 한 주에 5판을 채우면 몬스터파크 주간 퀘스트를 한 번 더 받습니다.",
+    park: "한 판 " + raw(amounts.park) + " · " + (sunday === 300 ? "선데이 메이플 400%" : sunday === 50 ? "일요일 150%" : sunday ? "일요일 " + (100 + sunday) + "%" : "평일 100%") + ", 콘텐츠 추가 " + rates.park + "%입니다. 한 주에 5판을 채우면 몬스터파크 주간 퀘스트를 한 번 더 받습니다.",
     extremePark: "한 주에 5판을 채우면 한 번 받습니다. 실제 받은 비율을 넣으면 그 값을 씁니다.",
     grandis: s.dailyPct ? "입력한 하루 " + pct(s.dailyPct, 3) + "를 해금 지역에 맞게 환산합니다." :
       "현재 레벨에 해금된 지역의 하루 합계입니다. 일퀘 설정에서 실제 받은 비율을 넣을 수 있습니다.",
@@ -224,7 +158,7 @@ function SourceDetails({ source }) {
     steamEngine: "몬파 1판에 1단계 +30%, 7단계 +10%를 더합니다. 2단계는 일퀘 +30%, 3·8단계는 에픽 기본 보상 +130%와 +40%입니다.",
     snowRush: "지도에서 직접 받은 개수만큼 두 종류의 결정을 더합니다.",
     desertSnow: "몬스터 기본 경험치 × 3,900마리분이 한 시간입니다. 남은 시간 안에서 5초씩 나눠 받습니다.",
-    saunaBought: "1시간 " + raw(amounts.saunaBought) + "입니다. 주 48시간까지 시간당 3,000 MP입니다.",
+    saunaBought: "1시간 " + raw(amounts.saunaBought) + "입니다. 주 48시간까지 시간당 3,000 메포입니다.",
     sauna: "30분권 한 장은 " + fmt(amounts.saunaBought) + " ÷ 2입니다. 레벨이 바뀌면 다음 5초부터 새 레벨의 양을 받습니다.",
     blueberry: "입장 레벨로 계산합니다. 285 이상에서도 284와 같은 양을 받습니다.",
     adv: amounts.adv ? "한 장 " + fmt(amounts.adv) + " × 1,000장입니다. 레벨이 오르면 남은 장수는 새 레벨의 경험치로 계산합니다." : "레벨에 맞는 한 장의 경험치를 입력해 주세요.",
@@ -272,7 +206,7 @@ function DayDetails({ date }) {
     <Pair label="사용 비용">{mp(day.maplePoints)}</Pair>
     <details className="block"><summary>레벨업 전후와 계산 순서</summary>
       {day.steps.map((step, i) => <div className="weekTrace" key={i}>
-        <b>{i + 1}. {names[step.source]} · {quantity(step.source, step.quantity)} · {raw(step.raw)}</b>
+        <b>{i + 1}. {names[step.source]} · {step.source === "sauna" ? seconds(step.quantity * 5) : quantity(step.source, step.quantity)} · {raw(step.raw)}</b>
         <p>{point(step.before)} → {point(step.after)}{step.bonusLevels > 0 && " · 버닝 +" + step.bonusLevels}</p>
       </div>)}
       <Pair label="시작 경험치">{raw(day.before.exp)}</Pair>
@@ -325,9 +259,11 @@ export function Details({ id }) {
       {mp(d.maplePoints)}<small>{positive(d.cost).map(([key, n]) => names[key] + " " + mp(n)).join(" · ")}</small></Pair>)}
   </Modal>;
   if (id === "per") {
-    const offers = compareExpProducts({ level: s.level, parkBonusPct: units.rates.park });
+    const terms = { level: s.level, parkBonusPct: units.rates.park };
+    const offers = [...compareExpProducts(terms).slice(0, 4), compareExpProducts({ ...terms, sunday: true })[0],
+      compareExpProducts({ ...terms, parkBonusPct: terms.parkBonusPct + 300 })[0]];
     return <Modal title="상품별 효율"><Note>추가 경험치 ÷ 현재 레벨 필요 경험치 × 100 × 1,000 ÷ 메이플포인트입니다.</Note>
-      {offers.map((r, i) => <Pair label={["평일 몬파 1판", "에픽 기본 → 1단계", "에픽 1 → 2단계", "사우나 1시간"][i]} key={r.key}>
+      {offers.map((r, i) => <Pair label={["평일 몬파 1판", "에픽 기본 → 1단계", "에픽 1 → 2단계", "사우나 1시간", "일요일 몬파 1판", "선데이 메이플 몬파 1판"][i]} key={i}>
         {raw(r.raw)}<small>{mp(r.maplePoints)} · {pct(r.percentPer1000Points, 4)}</small></Pair>)}
     </Modal>;
   }

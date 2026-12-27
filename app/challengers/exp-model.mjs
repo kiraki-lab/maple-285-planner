@@ -29,7 +29,7 @@ export const names = {
 };
 export const fmt = (n, digits = 0) => Number(n).toLocaleString("ko-KR", { maximumFractionDigits: digits });
 export const raw = n => fmt(n) + " EXP";
-export const mp = n => fmt(n) + " MP";
+export const mp = n => fmt(n) + " 메포";
 export const pct = (n, digits = 2) => n == null ? "—" : n.toFixed(digits) + "%";
 export const plus = (n, digits = 2) => (n > 0 ? "+" : "") + pct(n, digits);
 // A rounded 100.00% would imply the next level was already reached.
@@ -109,7 +109,7 @@ export function firstArrival({ s, days }, level) {
 
 // 지금 일과에서 몬파 판수만 바꾼 세 길
 export function parkPaths(s) {
-  return [["매일 2판", 2, 2, "#8a90a6"], ["일요일만 7판", 2, 7, "#e39a2d"], ["매일 7판", 7, 7, "#2f9d8d"]].map(([label, park, sunday, color]) => {
+  return [["매일 2판", 2, 2, "#8a90a6"], ["월~토 2판 · 일 7판", 2, 7, "#e39a2d"], ["매일 7판", 7, 7, "#2f9d8d"]].map(([label, park, sunday, color]) => {
     const patch = { parkOn: true, park, sunday };
     const current = s.parkOn && s.park === park && s.sunday === sunday;
     const { target, seasonEnd, maplePoints, ledger } = tryPlan({ ...s, ...patch });
@@ -137,7 +137,7 @@ export function suggestion({ s, plan }) {
   if (!s.attend && s.date <= "2027-02-17") candidates.push([{ attend: true }, "출석 보상 반영"]);
   if (!s.dva && s.hunt && s.date <= "2027-01-20") candidates.push([{ dva: true }, "D.Va 가동과 자폭"]);
   for (const hunt of [1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 36, 48]) {
-    if (hunt > s.hunt && hunt / 2 + s.snowHours <= 24) candidates.push([{ hunt }, "하루 사냥 " + minutes(hunt * 30)]);
+    if (hunt > s.hunt && hunt <= s.hunt + 4 && hunt / 2 + s.snowHours <= 24) candidates.push([{ hunt }, "하루 사냥 " + minutes(hunt * 30)]);
   }
   let best;
   for (const [patch, label] of candidates) {

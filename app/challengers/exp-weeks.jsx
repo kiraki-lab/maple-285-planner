@@ -68,20 +68,6 @@ export function ChartCard() {
 }
 
 const arrival = r => r.target.date ? r.target.days ? md(r.target.date) + " " + weekDay(r.target.date) : "이미 달성" : "3/17 " + point(r.seasonEnd);
-export function ParkCard() {
-  const { s, plan, edit } = usePlanner();
-  const paths = useMemo(() => parkPaths(s), [s]);
-  if (plan.target.days === 0) return null;
-  return <section className="panel pad" id="parkPaths"><Group title="몬파를 더 돌면"><Tag>Lv.{s.goal}</Tag></Group>
-    {paths.map(r => <div className="route parkPath" key={r.label}>
-      <div><b>{r.label}</b><small>{mp(r.cost)}</small></div>
-      <div><b className="purple">{arrival(r)}</b><small>{r.target.days ? r.target.days + "일째" : ""}</small></div>
-      {r.current ? <Tag variant="green">지금</Tag> :
-        <button className="chip" aria-label={r.label + " 적용"} onClick={() => edit(r.patch)}>적용</button>}
-    </div>)}
-    <Go tab={3} className="softBtn full gap8">더 싸게 당기는 방법 보기<Icon name="right" size={13} /></Go>
-  </section>;
-}
 function Legend({ others }) {
   const { plan } = usePlanner();
   return <div className="legend">{[{ label: "지금 일과", color: "#7656ec", ...plan }, ...others].map(r =>

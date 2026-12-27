@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { PIGGY_BANK, WINTER_END, WARMUP_REWARDS } from "../../lib/challengers-exp-sources.mjs";
 import { DVA_HUNT_END } from "../../lib/challengers-s5-data.mjs";
-import { initialInput, ITEMS, itemSource, PASS_NAMES, todayRuns, passLevel } from "./exp-input.mjs";
+import { initialInput, ITEMS, itemSource, PASS_NAMES, pigPatch, todayRuns, passLevel } from "./exp-input.mjs";
 import {
-  atLevel, fmt, koDate, listItems, md, minutes, names, pct, plus, point, quantity, suggestion, sum, tryPlan, weekDay,
+  atLevel, fmt, md, minutes, names, pct, plus, point, quantity, sum, tryPlan,
 } from "./exp-model.mjs";
-import { Go, Group, Header, Icon, Open, Picture, Setting, Toggle, usePlanner } from "./exp-ui";
-import { ChartCard, ParkCard, Share } from "./exp-weeks";
+import { Group, Header, Icon, Open, Picture, Setting, Toggle, usePlanner } from "./exp-ui";
+import { ChartCard, Share } from "./exp-weeks";
 
 export function settingId(key) {
   if (ITEMS.includes(key)) return "item:" + key;
@@ -30,6 +30,7 @@ export function togglePatch(s, key, on) {
   if (key === "steamEngine") return on ? null : { steam: 0 };
   if (key === "warmup" && on && !s.warm.length) return null;
   if (key === "supply" && on && !(s.firstSupply || s.supply)) return null;
+  if (key === "piggyBank") return pigPatch(s, on ? s.pigBefore : 0);
   const src = itemSource(key);
   if (on && s.use[src]) return null;
   return { use: { ...s.use, [src]: on } };
@@ -107,7 +108,7 @@ export function sourceRows({ s, plan, days, units }) {
   add("supply", s.use.supply && (s.supply || s.firstSupply), "목요일 적립 · 상급권",
     amounts.adv == null ? null : amounts.adv * (s.firstSupply || s.supply || 6),
     s.firstSupply ? "잔여분" : s.supply ? "한 주" : "6장", fmt(s.supply) + "장/주");
-  add("saunaBought", s.use.sauna && (s.sauna || (s.adjustSauna && s.firstSauna)), "1시간 3,000 MP",
+  add("saunaBought", s.use.sauna && (s.sauna || (s.adjustSauna && s.firstSauna)), "1시간 3,000 메포",
     amounts.saunaBought * (s.sauna || 1), s.sauna ? "한 주" : "1시간", s.sauna + "시간");
   const warm = s.warm.flatMap(k => Object.entries(WARMUP_REWARDS[k]).map(([key, count]) => ({ key, count })));
   add("warmup", s.use.warmup && s.warm.length, "남은 묶음만 선택", bundle(warm, "warmup"), "선택한 보상", s.warm.length + "묶음");
@@ -152,7 +153,6 @@ function Source({ row }) {
   const bothMissed = active && !plan.target.date && !without.target.date;
   const diff = active ? impact(plan, without) : "사용 안 함";
   function toggle() {
-    if (!active && key === "piggyBank" && !s.pigDaily) return open(config);
     const patch = togglePatch(s, key, !active);
     if (patch) edit(patch);
     else open(config);
@@ -170,76 +170,52 @@ function Source({ row }) {
   </div>;
 }
 
-function Hint() {
-  const { s, plan, edit } = usePlanner();
-  const offer = useMemo(() => suggestion({ s, plan }), [s, plan]);
-  if (plan.target.days === 0) return <section className="panel sideHint pad"><h3>목표 레벨을 달성했어요</h3>
-    <strong>{point(plan.seasonEnd)}</strong><p>같은 일과를 계속했을 때의 3월 17일 예상입니다.</p></section>;
-  if (!plan.target.date) return <div className="missAction">
-    <span><b>{offer?.label ?? "현재 일과"}</b><span>{offer?.target.date ? koDate(offer.target.date) + " 목표 달성" :
-      "3/17에 " + point(offer?.seasonEnd ?? plan.seasonEnd)}</span></span>
-    {offer ? <button className="primary" onClick={() => edit(offer.patch)}>적용하기</button> : <Go tab={3} className="primary">비용 비교</Go>}
-  </div>;
-  const date = offer?.target.date ?? plan.target.date;
-  return <section className="panel pad sideHint">
-    <div className="flex between"><h3>더 일찍 도달하려면</h3><Icon name="bolt" size={19} /></div>
-    <strong>{koDate(date)} {weekDay(date)}</strong>
-    {offer ? <><p>{offer.label} → {plan.target.days - offer.target.days}일 단축</p>
-      <button className="primary" onClick={() => edit(offer.patch)}>이 일과로 계산하기</button></> :
-      <><p>현재 계획</p><Go tab={3} className="primary">다른 방법 비교하기</Go></>}
-  </section>;
-}
-
 const settings = [["today", "이미 한 일"], ["winter", "겨울 혜택"], ["warmup", "워밍업"], ["supply", "서플라이"], ["hunt", "사냥 설정"], ["pass", "패스 수령분"]];
-const visible = ["hunt", "park", "extremePark", "grandis", "dvaHunt", "epicDungeon", "pass", "whiteArcus", "piggyBank", "blueberry", "adv"];
+// 켜고 꺼도 줄이 자리를 옮기지 않도록 차례를 고정한다.
+const order = ["hunt", "park", "extremePark", "piggyBank", "pass", "grandis", "epicDungeon", "whiteArcus", "dvaHunt", "blueberry", "adv",
+  "sauna", "booster", "coupon", "potion269", "potion279", "hyperPotion284", "warmup", "supply", "saunaBought", "steamEngine", "desertSnow",
+  "snowRush", "frigidCrystal", "frozenCrystal"];
+const shown = 9;
 
 export function Routine() {
   const context = usePlanner();
   const { s, plan, edit, toggleBackupRef } = context;
   const [more, setMore] = useState(false);
-  const rows = sourceRows(context);
-  const collapsed = rows.filter(r => r.active || visible.includes(r.key));
+  const rows = sourceRows(context).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const off = !rows.some(r => r.active);
   function toggleAll() {
     const patch = {
       hunt: 0, daily: false, epic: false, parkOn: false, attend: false, pass: 0, dva: false, coupon: false,
-      snow: false, steam: 0, snowHours: 0, sauna: 0, adjustSauna: false, burning: false,
+      snow: false, pigDaily: 0, pigBefore: s.pigDaily || s.pigBefore, steam: 0, snowHours: 0, sauna: 0, adjustSauna: false, burning: false,
       use: Object.fromEntries(Object.keys(s.use).map(k => [k,
-        !["supply", "warmup", "piggyBank"].includes(k) && !s.bag[k === "hyperPotion" ? "hyperPotion284" : k] && s.use[k]])),
+        k === "piggyBank" || (!["supply", "warmup"].includes(k) && !s.bag[k === "hyperPotion" ? "hyperPotion284" : k] && s.use[k])])),
     };
     const pick = input => Object.fromEntries(Object.keys(patch).map(key => [key, input[key]]));
     if (off) {
-      const backup = toggleBackupRef.current ?? pick(initialInput(s.date));
-      toggleBackupRef.current = null;
-      edit(backup);
+      edit(toggleBackupRef.current ?? pick(initialInput(s.date)), null, null);
       return;
     }
-    toggleBackupRef.current = pick(s);
-    edit(patch);
+    edit(patch, null, pick(s));
   }
   return <>
-    {!plan.target.date && <Hint />}
     <div className="columns"><div className="stack">
       <section className="panel">
-        <Header title="일과와 보상" description={"Lv." + s.level + "에서 많이 오르는 순입니다. 숫자를 누르면 계산식이 나옵니다."}>
+        <Header title="하나씩 빼면 언제 될까요?" description="끄면 그 자리에서 다시 계산합니다. 이름을 누르면 계산식이 나옵니다.">
           <div className="chips"><button className="btn" onClick={toggleAll}>{off ? "원래대로" : "모두 끄기"}</button>
             <Open id="hunt" className="softBtn"><Icon name="sliders" size={15} />추가 경험치</Open></div>
         </Header>
-        <div className="colsHead listGrid"><span>얻는 곳</span><span>수량 · 설정</span><span>현재 레벨</span>
+        <div className="colsHead listGrid"><span>얻는 곳</span><span>설정</span><span>현재 레벨</span>
           <span>{plan.target.date ? "끄면" : "뺀 뒤 3/17"}</span></div>
-        {(more ? rows : collapsed).map(row => <Source key={row.key} row={row} />)}
+        {(more ? rows : rows.slice(0, shown)).map(row => <Source key={row.key} row={row} />)}
         <div className="sourceFoot"><span />
-          {rows.length > collapsed.length && <button className="text" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? "접기" : (rows.length - collapsed.length) + "개 더 보기"}<Icon name="down" size={13} /></button>}</div>
+          {rows.length > shown && <button className="text" aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? "접기" : "나머지 " + (rows.length - shown) + "개 보기"}<Icon name="down" size={13} /></button>}</div>
       </section>
       <section className="panel pad"><Group title="추가 설정"><Open id="speed">내 기록으로 비교<Icon name="right" size={14} /></Open></Group>
         <div className="actions">{settings.map(([id, title]) => <Open key={id} id={id} className="btn">{title}</Open>)}</div>
       </section>
     </div><aside className="stack side">
-      <ChartCard /><ParkCard />{plan.target.date && <Hint />}<Share />
-      <section className="panel pad"><Group title="가진 물품"><Go tab={1}>보유량 넣기<Icon name="right" size={14} /></Go></Group>
-        <p className="subtitle">{listItems(s.bag) || "블루베리와 상급 EXP 교환권이 남아 있다면 지금 쓸 때와 모아 쓸 때를 비교해 보세요."}</p>
-      </section>
+      <ChartCard /><Share />
     </aside></div>
   </>;
 }

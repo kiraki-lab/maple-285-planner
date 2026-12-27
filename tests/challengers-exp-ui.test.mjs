@@ -7,19 +7,22 @@ import { createServer } from "vite";
 import { planExp, seasonInput, compareMaplePointRoutes, comparePassRoutes, previewInventory } from "../lib/challengers-exp-plan.mjs";
 import { addDays, weekOf } from "../lib/challengers-calendar.mjs";
 import {
-  changeLevel, changeStart, editInput, initialInput, linkedPosition, passLevel, readInput, STORAGE_KEY, toEngine, todayInput, usualLevel, validFieldNumber, withItem, writeInput,
+  changeLevel, changeStart, editInput, initialInput, isSunday, linkedPosition, passLevel, pigPatch, readInput, savedBefore, STORAGE_KEY, toEngine, todayInput, usualLevel, validFieldNumber, withItem, writeInput,
 } from "../app/challengers/exp-input.mjs";
 import { calculate, firstArrival, historySpeed, minimumHunt, parkPaths, point, routes, tryPlan } from "../app/challengers/exp-model.mjs";
 
 const oldKey = "maple-challengers-s5-v1";
 const today = { date: "2026-12-27", time: "00:00" };
 const screen = initialInput();
+// 저금통과 선데이 메이플을 뺀 조건. 엔진만 부른 계산과 나란히 견줄 때 쓴다.
+const without = { pigDaily: 0, special: [], specialAuto: false };
+const plain = { ...screen, ...without };
 const direct = (s, options, patch = {}) => planExp(seasonInput({
   current: { level: s.level, exp: s.exp, expUnit: "percent", date: s.date, time: s.time },
   targetLevel: s.goal, routine: { daily: { grandis: true } }, ...patch,
 }), options);
 
-let vite, page, context, panels, details, settings;
+let vite, page, context, panels, details, settings, home;
 before(async () => {
   const root = new URL("../", import.meta.url);
   vite = await createServer({
@@ -37,6 +40,7 @@ before(async () => {
     (await load("exp-weeks.jsx")).Weeks, (await load("exp-costs.jsx")).Costs];
   details = await load("exp-details.jsx");
   settings = await load("exp-dialog.jsx");
+  home = await load("exp-home.jsx");
 });
 after(async () => { await vite?.close(); });
 
@@ -44,35 +48,43 @@ const render = (value, Component, props = {}) => renderToStaticMarkup(
   createElement(context.Provider, { value }, createElement(Component, props)));
 const forbidden = /익몬|익스트림 몬스터파크|목표 티어|티어 보기|출처|가정 목록|확인 날짜|주간 보스 경험치|undefined|NaN|Infinity|invalidExp|status\./;
 
-test("실제 경로의 첫 화면은 합의한 네 탭과 274 40%, 1/22·27일, 12/31 두 시각을 표시한다", () => {
+test("실제 경로의 첫 화면은 합의한 네 탭과 274 40%, 1/19·24일, 12/31 두 시각을 표시한다", () => {
   const html = renderToStaticMarkup(createElement(page.default));
   assert.deepEqual([...html.matchAll(/role="tab"[^>]*>(.*?)<\/button>/gs)].map(m => m[1].replace(/<[^>]+>/g, "")),
     ["내 일과", "보상 쓰는 때", "주차별 레벨", "비용 비교"]);
-  for (const label of ["챌린저스 월드", "경험치 계산기", "Lv.280 예상 도달일", "1월 22일", "27일째", "Lv.282 22.81%",
-    "+9.65%", "Lv.285 도달일", "12/31 새벽 2시 전 · 크림슨", "12/31 밤 · 검은 마법사", "91% 이상이면 280",
+  for (const label of ["챌린저스 월드", "경험치 계산기", "Lv.280 예상 도달일", "1월 19일", "24일째", "Lv.282 48.58%",
+    "기본 일과 기준", "12/31 새벽 2시 전 · 크림슨", "12/31 밤 · 검은 마법사", "280까지 레벨업 2번", "선데이 메이플 몬파 4배",
     "골드리치의 저금통", "출석 보상", "그란디스 일퀘", "몬스터파크 주간 퀘스트"]) assert.ok(html.includes(label), label);
-  assert.match(html, /id="level-pick"[^>]*>.*?<option value="274" selected="">274<\/option>/s);
-  assert.match(html, /id="pct"[^>]*value="40"/);
-  assert.equal(html.match(/Lv\.276 12\.21%/g)?.length, 2);
+  for (const [id, value] of [["level", 274], ["exp", 40], ["goal", 280], ["bag\\.blueberry", 0], ["bag\\.adv", 0]]) {
+    assert.match(html, new RegExp('id="' + id + '"[^>]*value="' + value + '"'));
+  }
+  assert.equal(html.match(/Lv\.276 26\.97%/g)?.length, 2);
+  assert.match(html, /aria-pressed="true"[^>]*>3개</);
   assert.doesNotMatch(html, forbidden);
   assert.doesNotMatch(html, /주간 퀘스트 제외 시|하루 필요한 사냥 시간/);
 });
 
 test("입력은 항상 percent이고 예시와 독립 호출의 시즌 위치, 비용, 평균, 각 목표와 문턱이 일치한다", () => {
-  const { input, plan, days, totals } = calculate(screen);
+  const { input, plan, days, totals } = calculate(plain);
   assert.equal(input.current.expUnit, "percent");
   assert.equal(input.routine.daily.grandis, true);
   assert.equal(input.events.whiteArcus.enabled, true);
   assert.equal(input.events.piggyBank.perDay, 0);
   assert.equal(input.events.snowRush.enabled, false);
   assert.equal(input.routine.weekly.bosses, undefined);
-  const base = direct(screen);
+  const base = direct(plain);
   for (const k of ["target", "seasonEnd", "reachBy280", "averageDailyPercent", "maplePoints", "shortfall"]) assert.deepEqual(plan[k], base[k]);
   assert.equal(days.length, 81);
   assert.equal(days.at(-1).date, "2027-03-17");
   assert.equal(plan.dec31.before02.minimumStart278, 90.907);
   assert.equal(plan.dec31.byMidnight.minimumStart278, base.dec31.byMidnight.minimumStart278);
   assert.equal(totals.extremePark, days.reduce((n, d) => n + d.sources.extremePark, 0));
+  const full = calculate(screen).plan, checked = direct(screen, undefined, {
+    routine: { daily: { grandis: true }, sundayBonusPctByDate: Object.fromEntries(screen.special.map(day => [day, 300])) },
+    events: { piggyBank: { perDay: 3, asOf: screen.date } },
+  });
+  for (const k of ["target", "seasonEnd", "reachBy280", "maplePoints"]) assert.deepEqual(full[k], checked[k], k);
+  assert.ok(full.target.days < plan.target.days);
   assert.throws(() => planExp(toEngine({ ...screen, exp: 100 })), /invalidExp/);
 });
 
@@ -84,7 +96,7 @@ test("280을 넘으면 285로 올리고 자유 목표를 정하면 유지한다"
   assert.equal(changeLevel(s, 274).goal, 280);
   assert.equal(changeLevel({ ...s, goal: 300, autoGoal: false }, 284).goal, 300);
   for (const [level, exp] of [[260, 0], [270, 0], [279, 99], [280, 0], [284, 95], [299, 99.999]]) {
-    const input = { ...changeLevel(screen, level), exp };
+    const input = { ...changeLevel(plain, level), exp };
     const r = tryPlan(input);
     const base = direct(input, { analysis: false });
     assert.deepEqual(r.target, base.target);
@@ -95,14 +107,14 @@ test("280을 넘으면 285로 올리고 자유 목표를 정하면 유지한다"
 test("레벨 목록은 두 레벨씩이고, 빌드 계산기가 넘긴 레벨과 경험치만 받는다", () => {
   assert.deepEqual(Array.from({ length: 29 }, (_, i) => 260 + i).filter(usualLevel),
     [260, 262, 264, 266, 268, 270, 272, 274, 276, 278, 280, 282, 285, 286, 287, 288]);
-  assert.deepEqual(linkedPosition("#level=273&exp=12.5"), { level: 273, exp: 12.5 });
-  assert.deepEqual(linkedPosition("#level=280"), { level: 280, exp: 0 });
-  assert.deepEqual(linkedPosition("#level=274", { level: 274, exp: 40 }), { level: 274, exp: 40 });
-  assert.deepEqual(linkedPosition("#level=274&exp=0", { level: 274, exp: 40 }), { level: 274, exp: 0 });
-  assert.deepEqual(linkedPosition("#level=276", { level: 274, exp: 40 }), { level: 276, exp: 0 });
-  assert.deepEqual(linkedPosition("#level=280&exp=12.3456789"), { level: 280, exp: 12.345 });
-  assert.deepEqual(linkedPosition("#level=280&exp=99.9999"), { level: 280, exp: 99.999 });
-  assert.deepEqual(linkedPosition("#level=271&exp=120"), { level: 271, exp: 0 });
+  assert.deepEqual(linkedPosition("#level=273&exp=12.5"), { level: 273, exp: 12.5, expSet: true });
+  assert.deepEqual(linkedPosition("#level=280"), { level: 280, exp: 0, expSet: false });
+  assert.deepEqual(linkedPosition("#level=274", { level: 274, exp: 40 }), { level: 274, exp: 40, expSet: false });
+  assert.deepEqual(linkedPosition("#level=274&exp=0", { level: 274, exp: 40 }), { level: 274, exp: 0, expSet: true });
+  assert.deepEqual(linkedPosition("#level=276", { level: 274, exp: 40 }), { level: 276, exp: 0, expSet: false });
+  assert.deepEqual(linkedPosition("#level=280&exp=12.3456789"), { level: 280, exp: 12.345, expSet: true });
+  assert.deepEqual(linkedPosition("#level=280&exp=99.9999"), { level: 280, exp: 99.999, expSet: true });
+  assert.deepEqual(linkedPosition("#level=271&exp=120"), { level: 271, exp: 0, expSet: false });
   for (const hash of ["", "#", "#level=", "#level=259", "#level=300", "#level=270.5", "#level=abc&exp=3", "#december"]) {
     assert.equal(linkedPosition(hash), null, hash);
   }
@@ -127,15 +139,14 @@ test("한국 시각의 자정과 새벽 2시, 직접 고른 시작일을 구별�
   assert.deepEqual(todayInput(Date.parse("2026-12-31T15:00:00Z")), { date: "2027-01-01", time: "00:00" });
   for (const [date, time] of [["2026-12-30", "00:00"], ["2026-12-31", "01:00"], ["2026-12-31", "02:00"],
     ["2026-12-31", "03:00"], ["2027-01-05", "00:00"], ["2027-03-17", "00:00"]]) {
-    const s = changeStart(screen, date, time), value = calculate(s);
-    const html = render(value, details.Checkpoints);
+    const s = changeStart(plain, date, time), value = calculate(s);
+    const html = render(value, home.Outcome);
     const expected = direct(s);
     assert.deepEqual(value.plan.target, expected.target);
     assert.deepEqual(value.plan.seasonEnd, expected.seasonEnd);
     assert.deepEqual(value.plan.dec31?.byMidnight, expected.dec31?.byMidnight);
     assert.deepEqual(value.plan.dec31?.before02, expected.dec31?.before02);
     if (date > "2026-12-31") {
-      assert.match(html, /하루 필요한 사냥 시간/);
       assert.doesNotMatch(html, /크림슨|검은 마법사|12\/31/);
       assert.equal(value.plan.dec31, null);
     } else {
@@ -148,7 +159,7 @@ test("한국 시각의 자정과 새벽 2시, 직접 고른 시작일을 구별�
 test("패스 제외를 포함한 주차 × 5, 목요일 새 지급과 이미 받은 15단계를 구별한다", () => {
   for (let i = 0; i < 91; i += 7) {
     const date = addDays("2026-12-17", i);
-    const s = initialInput(date);
+    const s = { ...initialInput(date), ...without };
     const { plan, days } = calculate(s);
     assert.equal(passLevel(date), Math.min(30, weekOf(date) * 5));
     assert.equal(days[0].passLevel, passLevel(date));
@@ -244,6 +255,37 @@ test("오늘 사용량, 사냥 실측, 5판 주간 보상, 구매 비용과 저�
   assert.equal(calculate({ ...s, freeOnly: true }).days[0].cost.park, 0);
 });
 
+test("예시에서 레벨을 바꾸면 예시 경험치 40%를 남기지 않고 직접 적은 값은 지킨다", () => {
+  assert.equal(changeLevel(screen, 271).exp, 0);
+  assert.equal(changeLevel(screen, 274).exp, 40);
+  assert.equal(changeLevel({ ...screen, exp: 12.5 }, 271).exp, 12.5);
+  assert.equal(changeLevel({ ...screen, level: 271 }, 272).exp, 40);
+  assert.equal(changeLevel({ ...screen, expSet: true }, 276).exp, 40);
+  const load = data => readInput({ getItem: key => key === STORAGE_KEY ? JSON.stringify(data) : null }, today);
+  assert.equal(load({ level: 274, exp: 40 }).expSet, true);
+  assert.equal(load({ level: 274, exp: 40, expSet: false }).expSet, false);
+  assert.equal(linkedPosition("#level=274&exp=40", screen).expSet, true);
+  assert.equal(linkedPosition("#level=274", screen).expSet, false);
+});
+
+test("다른 날 저장한 입력을 불러올 때만 다시 맞추라고 안내한다", () => {
+  const stored = data => ({ getItem: key => key === STORAGE_KEY && data ? JSON.stringify(data) : null });
+  assert.equal(savedBefore(stored({ date: "2026-12-27", followToday: true }), "2026-12-31"), true);
+  assert.equal(savedBefore(stored({ date: "2026-12-31", followToday: true }), "2026-12-31"), false);
+  assert.equal(savedBefore(stored({ date: "2026-12-27", followToday: false }), "2026-12-31"), false);
+  assert.equal(savedBefore(stored(null), "2026-12-31"), false);
+});
+
+test("몬파 판수, 패스 단계, 버닝 상태를 누르는 자리에 그대로 적는다", () => {
+  const view = (patch, part) => render(calculate({ ...screen, ...patch }), part);
+  assert.match(view({ park: 2, sunday: 7 }, home.Habits), /aria-pressed="true"[^>]*>월~토 2·일 7</);
+  assert.match(view({ park: 0, sunday: 7 }, home.Habits), /aria-pressed="true"[^>]*>0 · 일 7판</);
+  assert.match(view({ pass: 2 }, home.Habits), /지금 10단계까지 열린 것으로 계산합니다/);
+  assert.doesNotMatch(view({ pass: 0 }, home.Habits), /열린 것으로 계산/);
+  assert.match(view({ burning: false }, home.Outcome), /버닝 없이/);
+  assert.match(view({ park: 0, sunday: 7 }, panels[3]), /지금 일과.*월~토 0판 · 일 7판/s);
+});
+
 test("284 미수령은 직접 지정할 때만 지급하고 보유분은 중복으로 받지 않는다", () => {
   const s = { ...initialInput("2027-03-17"), level: 284, exp: 0, goal: 285 };
   assert.equal(calculate(s).plan.target.days, null);
@@ -334,10 +376,10 @@ test("목요일에 받을 무료 줄과 유료 줄의 기수령 단계를 바꿔
 test("네 탭의 계산 결과와 설정 창에는 화면용 이름만 표시된다", () => {
   const value = calculate(screen);
   const html = panels.map(component => render(value, component));
-  assert.match(html[0], /끄면.*15일 늦음/s);
+  assert.match(html[0], /하나씩 빼면.*끄면.*4일 늦음/s);
   assert.match(html[1], /보유분만 전부 쓰면.*패스 30단계 보상표.*출석 보상 40회/s);
   assert.match(html[2], /날짜별 경험치.*골드리치의 저금통 · 23:59 획득 마감.*02시 전 사용/s);
-  assert.match(html[3], /1주 당기기.*일요일만 7판.*에픽 총 9배.*상품별 효율.*도핑 가격 비교/s);
+  assert.match(html[3], /1주 당기기.*월~토 2판 · 일 7판.*에픽 총 9배.*상품별 효율.*도핑 가격 비교/s);
   for (const view of html) assert.doesNotMatch(view, forbidden);
   for (const id of ["start", "today", "hunt", "park", "pass", "item:piggyBank", "winter", "item:adv", "speed"]) {
     assert.doesNotMatch(render(value, settings.Settings, { id }), forbidden);
@@ -345,4 +387,105 @@ test("네 탭의 계산 결과와 설정 창에는 화면용 이름만 표시된
   for (const id of ["result", "average", "dec", "day:2026-12-31", "source:park", "inventory", "sum", "spend"]) {
     assert.doesNotMatch(render(value, details.Details, { id }), forbidden);
   }
+});
+
+test("저금통과 선데이 메이플은 처음부터 들어 있고, 예전 기본값은 한 번만 바꾸며 직접 끈 값은 지킨다", () => {
+  assert.equal(screen.pigDaily, 3);
+  assert.deepEqual(screen.special, ["2026-12-27", "2027-01-17", "2027-02-07", "2027-02-28"]);
+  assert.ok(screen.special.every(isSunday));
+  const load = data => readInput({ getItem: key => key === STORAGE_KEY ? JSON.stringify(data) : null }, today);
+  const { revision, specialAuto, ...earlier } = { ...screen, pigDaily: 0, special: [] };
+  assert.deepEqual([revision, specialAuto], [2, true]);
+  assert.deepEqual([load(earlier).pigDaily, load(earlier).special], [3, screen.special]);
+  assert.equal(load({ ...earlier, use: { ...screen.use, piggyBank: false } }).pigDaily, 0);
+  assert.deepEqual(load({ ...earlier, special: ["2027-01-10"] }).special, ["2027-01-10"]);
+  const off = load({ ...screen, pigDaily: 0, special: [], specialAuto: false });
+  assert.deepEqual([off.pigDaily, off.special], [0, []]);
+  assert.deepEqual(changeStart(screen, "2027-01-18", "00:00").special, ["2027-02-07", "2027-02-28"]);
+  assert.deepEqual(changeStart({ ...screen, special: ["2027-01-24"], specialAuto: false }, "2027-01-18", "00:00").special, ["2027-01-24"]);
+});
+
+test("선데이 메이플 날은 몬스터파크만 4배이고 주간 퀘스트는 그대로다", () => {
+  const s = { ...screen, date: "2026-12-27", weekPark: 4 };
+  const [special, normal] = [s, { ...s, special: [], specialAuto: false }].map(x => calculate(x).days[0]);
+  assert.ok(Math.abs(special.sources.park / normal.sources.park - 4 / 1.5) < 1e-6);
+  assert.equal(special.sources.extremePark, normal.sources.extremePark);
+});
+
+test("고른 일과가 그대로 첫 화면에 보이고 이미 이룬 목표와 못 닿는 목표를 구별한다", () => {
+  const view = patch => { const value = calculate({ ...screen, ...patch }); return { value, html: render(value, home.Outcome), habits: render(value, home.Habits) }; };
+  const exp = view({ pass: 2 });
+  assert.match(exp.habits, /EXP 보상.*아직 안 받음.*10단계까지 받음/s);
+  assert.doesNotMatch(view({}).habits, /EXP 보상|프리미엄 보상/);
+  assert.doesNotMatch(exp.html, /기본 일과 기준/);
+  assert.match(view({ parkOn: false }).habits, /aria-pressed="true"[^>]*>없음/);
+  assert.doesNotMatch(view({ parkOn: false }).habits, /선데이 메이플/);
+  assert.match(view({ level: 281 }).html, /이미 달성/);
+  assert.match(view({ goal: 295, autoGoal: false }).html, /3월 17일 예상 레벨.*Lv\.295 미달/s);
+  assert.doesNotMatch(render(calculate(changeStart(screen, "2027-01-22", "00:00")), home.Habits), /저금통/);
+  // 버닝이 있으면 276에서 두 번, 없으면 네 번 올려야 한다.
+  assert.match(view({ level: 276, exp: 0, hunt: 0, parkOn: false, daily: false, epic: false, attend: false, pass: 0, pigDaily: 0, dva: false }).html, /280까지 레벨업 2번/);
+});
+
+test("더 빨리 찍는 방법에는 실제로 당겨지는 것만 나오고 적용하면 적힌 날짜와 같다", () => {
+  for (const s of [screen, { ...screen, park: 7, sunday: 7 }, { ...screen, goal: 285, autoGoal: false }]) {
+    const value = calculate(s), html = render(value, home.Faster);
+    for (const path of parkPaths(s)) {
+      const sooner = path.target.date && (!value.plan.target.date || path.target.date < value.plan.target.date);
+      if (path.target.date) assert.equal(html.includes("몬파 " + path.label + " 적용"), Boolean(sooner && !path.current && path.label !== "매일 2판"));
+      assert.deepEqual(tryPlan({ ...s, ...path.patch }).target, path.target);
+    }
+  }
+});
+
+test("바꾸기 전과 뒤의 날짜를 견주고, 목표나 시작일이 바뀌면 견주지 않는다", () => {
+  const at = (date, days, more = {}) => ({ date, days, goal: 280, start: "2026-12-27", end: "Lv.282", ...more });
+  assert.equal(home.changeText(at("2027-01-02", 7), at("2027-01-19", 24)), "1/19 → 1/2 · 17일 빨라짐");
+  assert.equal(home.changeText(at("2027-01-19", 24), at("2027-01-02", 7)), "1/2 → 1/19 · 17일 늦어짐");
+  assert.equal(home.changeText(at("2027-01-02", 7), at("2027-01-02", 7)), "1/2 그대로");
+  assert.equal(home.changeText(at(null, null), at("2027-01-02", 7)), "1/2 → 시즌 내 미달");
+  assert.equal(home.changeText(at("2027-01-02", 7), at("2027-01-02", 7, { goal: 285 })), "");
+  assert.equal(home.changeText(at("2027-01-02", 7), at("2027-01-02", 7, { start: "2026-12-26" })), "");
+  assert.equal(home.changeText(at("2027-01-02", 7), null), "");
+});
+
+test("사우나 이용권 한 장은 360장이 아니라 30분으로 적는다", () => {
+  const value = calculate({ ...screen, bag: { ...screen.bag, sauna: 1 } });
+  const html = render(value, details.Details, { id: "day:" + value.days.find(d => d.sources.sauna).date });
+  assert.match(html, /사우나 이용권 · 30분/);
+  assert.doesNotMatch(html, /360장/);
+});
+
+test("덜 받은 패스 단계와 저금통 끔, 옛 선데이 배율은 날이 바뀌거나 다시 열어도 그대로 지킨다", () => {
+  const s = { ...initialInput("2026-12-27"), pass: 3, claimExp: 5, claimPremium: 0 };
+  const next = changeStart(s, "2026-12-28", "00:00", true);
+  assert.deepEqual([next.claimFree, next.claimExp, next.claimPremium], [10, 5, 0]);
+  assert.equal(changeStart({ ...s, claimExp: 10 }, "2027-01-01", "00:00", true).claimExp, 15);
+  const load = data => readInput({ getItem: key => key === STORAGE_KEY ? JSON.stringify(data) : null }, today);
+  const off = load({ ...screen, use: { ...screen.use, piggyBank: false } });
+  assert.deepEqual([off.pigDaily, off.use.piggyBank], [0, true]);
+  const { revision, specialAuto, ...earlier } = { ...screen, special: [], specialPct: 100 };
+  assert.ok(revision && specialAuto);
+  assert.equal(load(earlier).specialPct, 300);
+  assert.equal(load({ ...earlier, special: ["2027-01-10"] }).specialPct, 100);
+});
+
+test("목표가 285면 280 도달일을 함께 보이고, 유료 줄은 줄마다 받은 단계를 보인다", () => {
+  const s = { ...screen, goal: 285, autoGoal: false };
+  const value = calculate(s);
+  assert.equal(value.plan.target.date, null);
+  assert.match(render(value, home.Outcome), /280 도달일.*1\/19/s);
+  assert.doesNotMatch(render(value, home.Faster), /몬파 월~토 2판 · 일 7판/);
+  const habits = render(calculate({ ...screen, pass: 3, claimExp: 10 }), home.Habits);
+  assert.match(habits, /EXP 보상.*aria-pressed="true"[^>]*>10단계까지 받음.*프리미엄 보상.*aria-pressed="true"[^>]*>아직 안 받음/s);
+});
+
+test("저금통을 껐다 켜면 고른 개수로 돌아오고, 목요일에 일부만 받은 패스는 다음 날에도 그 단계다", () => {
+  const two = { ...screen, ...pigPatch(screen, 2) };
+  const off = { ...two, ...pigPatch(two, 0) }, again = { ...off, ...pigPatch(off, 0) };
+  assert.deepEqual([off.pigDaily, off.pigBefore, again.pigBefore], [0, 2, 2]);
+  const thursday = { ...initialInput("2026-12-31"), pass: 3, claimExp: 11, claimPremium: 12 };
+  const friday = changeStart(thursday, "2027-01-01", "00:00", true);
+  assert.deepEqual([friday.claimFree, friday.claimExp, friday.claimPremium], [15, 11, 12]);
+  assert.equal(changeStart({ ...thursday, claimExp: 15 }, "2027-01-01", "00:00", true).claimExp, 15);
 });
