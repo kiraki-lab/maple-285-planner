@@ -49,31 +49,43 @@ const fetchBuilt = async (tag, path) => {
 
 // 공개 경로에서 내려간 퍼스널 플래너의 기존 화면 단언은 보관된 컴포넌트를 직접 렌더해서 이어 간다.
 let legacyPersonalHtml;
-async function renderLegacyPersonal() {
-  const [{ createServer }, { createElement }, { renderToString }, { defaultMainInput }] = await Promise.all([
-    import("vite"), import("react"), import("react-dom/server"), import("../lib/main-planner.mjs"),
-  ]);
+async function withSourceServer(name, render) {
+  const { createServer } = await import("vite");
   const vite = await createServer({
     configFile: false,
     appType: "custom",
-    cacheDir: fileURLToPath(new URL("dist/legacy-ssr-cache", root)),
+    cacheDir: fileURLToPath(new URL(`dist/${name}-ssr-cache`, root)),
     optimizeDeps: { noDiscovery: true, include: [] },
     resolve: { alias: { "@": fileURLToPath(root) } },
     server: { middlewareMode: true, watch: null, ws: false },
     oxc: { jsx: { runtime: "automatic" } },
   });
   try {
-    const { default: PersonalPlanner } = await vite.ssrLoadModule("/app/personal-planner.tsx");
-    const { SSR_START } = await vite.ssrLoadModule("/app/use-main-input.ts");
-    const { createMainContext } = await vite.ssrLoadModule("/lib/exp-tables.ts");
-    return renderToString(createElement(PersonalPlanner, {
-      ctx: createMainContext(),
-      state: { today: SSR_START, input: defaultMainInput(SSR_START) },
-    }));
+    return await render(vite);
   } finally {
     await vite.close();
   }
 }
+
+const renderLegacyPersonal = () => withSourceServer("legacy", async vite => {
+  const [{ createElement }, { renderToString }, { defaultMainInput }] = await Promise.all([
+    import("react"), import("react-dom/server"), import("../lib/main-planner.mjs"),
+  ]);
+  const { default: PersonalPlanner } = await vite.ssrLoadModule("/app/personal-planner.tsx");
+  const { SSR_START } = await vite.ssrLoadModule("/app/use-main-input.ts");
+  const { createMainContext } = await vite.ssrLoadModule("/lib/exp-tables.ts");
+  return renderToString(createElement(PersonalPlanner, {
+    ctx: createMainContext(),
+    state: { today: SSR_START, input: defaultMainInput(SSR_START) },
+  }));
+});
+
+// 드론 탭은 첫 화면이 아니라서 소스를 직접 그려 확인한다.
+const renderDroneTab = () => withSourceServer("drone", async vite => {
+  const [{ createElement }, { renderToString }] = await Promise.all([import("react"), import("react-dom/server")]);
+  const { default: Home } = await vite.ssrLoadModule("/app/home.tsx");
+  return renderToString(createElement(Home, { initialTab: "drone" }));
+});
 
 const renderBuiltSsrHtml = async (tag, path) => {
   if (!path) return legacyPersonalHtml ??= renderLegacyPersonal();
@@ -132,14 +144,16 @@ test("실제 서버 화면에서 입력과 결과는 버튼으로 한 묶음씩�
   assert.match(html, /value="flame" selected=""/);
 });
 
-test("탭은 블루 아카이브 드론, 아이템 환산, 보상표·자료 세 개이고 첫 화면은 드론이다", async () => {
+test("탭은 아이템 환산, 보상표·자료, 끝난 블루 아카이브 드론 순서이고 첫 화면은 아이템 환산이다", async () => {
   const [home, index] = await Promise.all([read("app/home.tsx"), read("app/page.tsx")]);
   const page = home;
   assert.match(page, /type ViewTab = "drone" \| "items" \| "reference"/);
   assert.match(page, /useState<ViewTab>\(initialTab\)/);
-  assert.match(index, /<Home initialTab="drone" \/>/);
+  assert.match(index, /<Home initialTab="items" \/>/);
   assert.match(page, /role="tablist"/);
-  ["블루 아카이브 드론", "아이템 환산", "보상표·자료"].forEach(label => assert.ok(page.includes(`label: "${label}"`), label));
+  const at = ["아이템 환산", "보상표·자료", "블루 아카이브 드론"].map(label => page.indexOf(`label: "${label}"`));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], at.join());
+  assert.match(page, /12\/16에 끝난 이벤트/);
   assert.doesNotMatch(page, /label: "퍼스널 버닝"/);
   // 종료된 챌섭 계산기와 버닝 비욘드 탭은 없다.
   assert.doesNotMatch(page, /챌섭 계산기|260→280|버닝 비욘드|CHALLENGERS/);
@@ -159,9 +173,20 @@ test("챌섭 계산기와 버닝 비욘드 코드가 소스에 남아 있지 않
   assert.ok(!all.includes("2026-09-16"), "챌섭 종료일 상수가 남아 있다");
 });
 
-test("서버 렌더 첫 화면(/)은 블루 아카이브 드론 탭이고 200→250 결과가 바로 보인다", async () => {
-  const html = (await renderBuiltSsrHtml("ssr-drone", "/")).replaceAll("<!-- -->", "");
-  assert.match(html, /<title>블루 아카이브 드론 계산기/);
+test("서버 렌더 첫 화면(/)은 아이템 환산이고 가진 아이템 계산이 시세 비교보다 먼저 나온다", async () => {
+  const html = (await renderBuiltSsrHtml("ssr-items", "/")).replaceAll("<!-- -->", "");
+  assert.match(html, /<title>메이플 경험치 플래너/);
+  assert.match(html, /id="items-panel"/);
+  assert.doesNotMatch(html, /id="personal-panel"|id="drone-panel"|id="reference-panel"/);
+  assert.match(html, /아이템, 쓰면 어디까지\?/);
+  const conversion = html.indexOf("전부 쓰면 어디까지 오르나요?");
+  assert.ok(conversion > 0 && conversion < html.indexOf("돋보기, 얼마면 사도 될까요?"));
+  assert.match(html, /<a class="topbar-link" href="[^"]*\/challengers\/">챌섭 경험치 계산기<\/a>/);
+});
+
+test("드론 탭은 끝난 이벤트라고 알리고 200→250 결과를 보여 준다", async () => {
+  const html = (await renderDroneTab()).replaceAll("<!-- -->", "");
+  assert.match(html, /12\/16 종료/);
   assert.match(html, /id="drone-panel"/);
   assert.doesNotMatch(html, /id="personal-panel"|id="items-panel"|id="reference-panel"/);
   assert.match(html, /남은 드론, 몇 레벨까지\?/);
@@ -396,10 +421,11 @@ test("보상표·자료 탭이 공식 PLUS 표와 하루1소재 표를 보여 �
   assert.deepEqual(premium.filter(([, text]) => text.includes("상급 EXP 1,500")).map(([level]) => level), [4, 7, 10]);
 });
 
-test("배포 경로와 메타데이터는 드론 계산기를 첫 화면으로 둔다", async () => {
+test("배포 경로와 메타데이터는 아이템 환산을 첫 화면으로 둔다", async () => {
   const [layout, workflow, pkg] = await Promise.all([read("app/layout.tsx"), read(".github/workflows/pages.yml"), read("package.json")]);
-  assert.match(layout, /블루 아카이브 드론 계산기/);
-  assert.match(layout, /남은 드론, 몇 레벨까지\?/);
+  assert.match(layout, /메이플 경험치 플래너/);
+  assert.match(layout, /아이템, 쓰면 어디까지\?/);
+  assert.doesNotMatch(layout, /드론/);
   await assert.rejects(stat(new URL("app/personal/page.tsx", root)), { code: "ENOENT" });
   assert.doesNotMatch(layout, /챌린저스 EXP 패스|메이린|285·290, 언제 찍을까/);
   assert.match(workflow, /pnpm run build/);
