@@ -21,6 +21,13 @@ export const RATES = Array.from({ length: 9 }, (_, i) => String(291 + i));
 export const itemSource = key => key === "hyperPotion284" ? "hyperPotion" : key;
 export const expiry = key => key === "piggyBank" ? PIGGY_BANK.expiresAt.slice(0, 16)
   : key.endsWith("Crystal") ? "2027-02-18T02:00" : "2027-03-18T02:00";
+// 선데이 메이플 몬스터파크. 발표된 날은 확정, 그 뒤는 3주에 한 번으로 본다. 발표가 나오면 여기만 고친다.
+export const SUNDAY_PARK = Object.freeze({
+  confirmed: ["2026-12-27"], expected: ["2027-01-17", "2027-02-07", "2027-02-28"], pct: 300,
+});
+export const sundayParkDays = date => [...SUNDAY_PARK.confirmed, ...SUNDAY_PARK.expected].filter(day => day >= date);
+// 기본값을 바꿀 때 올린다. 예전 기본값이 저장된 사람에게 새 기본값을 한 번만 적용한다.
+export const INPUT_REVISION = 2;
 export const defaultGoal = level => level >= 280 ? 285 : 280;
 // 버닝은 두 레벨씩 오른다. 홀수와 284는 직접 적을 때만 쓴다. 빌드 계산기와 같은 목록이다.
 export const usualLevel = level => level >= 285 || (level % 2 === 0 && level !== 284);
@@ -30,7 +37,8 @@ export function linkedPosition(hash, saved) {
   const level = Number(data.get("level"));
   if (!validFieldNumber("level", level)) return null;
   const exp = data.has("exp") ? Math.floor(Number(data.get("exp")) * 1000 + 1e-6) / 1000 : NaN;
-  return { level, exp: validFieldNumber("exp", exp) ? exp : level === saved?.level ? saved.exp : 0 };
+  const written = validFieldNumber("exp", exp), same = level === saved?.level;
+  return { level, exp: written ? exp : same ? saved.exp : 0, expSet: written || (same && saved.expSet === true) };
 }
 export const passLevel = date => Math.min(30, weekOf(date) * 5);
 // 목요일의 새 5단계는 계산 첫날에 지급된다. 이미 받은 단계에는 포함하지 않는다.
@@ -64,7 +72,7 @@ const record = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 const fromKeys = (keys, fn) => Object.fromEntries(keys.map(key => [key, fn(key)]));
 const itemFlags = [...ITEMS.map(itemSource), "dvaMech", "dvaBomb", "passBoosters", "supply", "warmup"];
 const dayFields = {
-  donePark: 0, freeLeft: 2, weekPark: 0, questDone: false, epicDone: false, dailyDone: false, huntDone: false,
+  donePark: 0, freeLeft: 2, freeBefore: 2, weekPark: 0, questDone: false, epicDone: false, dailyDone: false, huntDone: false,
   pigUsed: 0, entryDone: false, mechs: 10, bombs: 1, gauge: 0, progress: 0, inField: false,
   attendedWeek: 0, attendedToday: false, buyAttend: 0, snowDone: false,
   opened: 0, logins: 0, weekKills: 0, loginDone: false, bossMissions: 0, buyPass: 0,
@@ -73,15 +81,15 @@ const dayFields = {
 
 export function initialInput(date = EXAMPLE_DATE) {
   return {
-    level: 274, exp: 40, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
+    level: 274, exp: 40, expSet: false, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
     burning: true, world: true, hyper: "auto", after285: true,
     hunt: 1, lastHunt: 1, lastPass: 1, kills: 9600, measured: 0, measuredBasis: -1, extra: 0, buff: 0, accumulation: 0, ring: 0, pendant: false, field: 0,
-    coupon: true, parkOn: true, park: 2, sunday: 2, freeOnly: true, tickets: 0, special: [], specialPct: 300,
+    coupon: true, parkOn: true, park: 2, sunday: 2, freeOnly: true, tickets: 0, special: sundayParkDays(date), specialAuto: true, specialPct: SUNDAY_PARK.pct,
     daily: true, dailyPct: 0, weeklyPct: 0, epic: true, stage: 0, dva: true, bomb: true, mechLimit: 50,
     counted: 0, carryKills: false, mechStages: 0,
     attend: true, attended: 0, attendCoupons: true, pass: 1, late: false, passLevel: passLevel(date),
     paidOn: date, claimFree: priorPass(date), claimExp: 0, claimPremium: 0,
-    pigDaily: 0, pigMode: "both", monster: 0, warm: [], supply: 0, sauna: 0, saunaEven: false,
+    revision: INPUT_REVISION, pigDaily: 3, pigBefore: 3, pigMode: "both", monster: 0, warm: [], supply: 0, sauna: 0, saunaEven: false,
     snow: false, frozen: 0, frigid: 0, snowHours: 0, steam: 0, parkDrink: 0, dayDrink: 0, huntDrink: 0, winterPower: 0,
     dawnMinutes: 30, farmMinutes: 3, parkMinutes: 3, epicMinutes: 30, dailyMinutes: 20, farmFirst: true,
     limitFarm: false, farmLimit: 3, timeAll: false,
@@ -101,23 +109,32 @@ export function todayInput(now = Date.now()) {
 
 export function changeStart(s, date, time, followToday = false) {
   if (s.date === date) return { ...s, time, followToday };
-  const claim = priorPass(date);
+  const claim = priorPass(date), before = priorPass(s.date), all = passLevel(s.date);
+  // 열린 단계를 모두 받아 온 줄만 다음 단계도 받은 것으로 넘긴다. 덜 받은 줄은 그대로 둔다.
+  const moved = n => n === before || n >= all ? claim : Math.min(n, claim);
   const sameWeek = followToday && date > s.date && weekOf(s.date) === weekOf(date);
   const keep = sameWeek ? ["weekPark", "questDone", "epicDone", "attendedWeek", "opened", "logins", "weekKills", "bossMissions"] : [];
   if (followToday && date > s.date && snowWeekOf(date) === snowWeekOf(s.date)) keep.push("snowDone");
   return {
     ...s, ...dayFields, ...fromKeys(keep, k => s[k]), date, time, followToday,
     paidOn: s.paidOn === s.date || s.paidOn < date ? date : s.paidOn,
-    special: s.special.filter(day => day >= date),
-    ...(s.late ? {} : { passLevel: passLevel(date), claimFree: claim,
-      claimExp: s.claimExp ? claim : 0, claimPremium: s.claimPremium ? claim : 0 }),
+    special: s.specialAuto ? sundayParkDays(date) : s.special.filter(day => day >= date),
+    ...(s.late ? {} : { passLevel: passLevel(date), claimFree: moved(s.claimFree),
+      claimExp: s.claimExp ? moved(s.claimExp) : 0, claimPremium: s.claimPremium ? moved(s.claimPremium) : 0 }),
   };
 }
 
+// 처음 화면의 예시(274레벨 40%)에서 레벨을 바꾸면 예시 경험치는 남기지 않는다. 직접 적은 40%는 expSet 으로 구별해 지킨다.
 export function changeLevel(s, level) {
   const crossed = level >= 280 && s.level < 280;
-  return { ...s, level, ...(s.autoGoal || crossed ? { goal: defaultGoal(level), autoGoal: true } : {}) };
+  const example = initialInput(s.date);
+  const exp = !s.expSet && level !== s.level && s.level === example.level && s.exp === example.exp ? 0 : s.exp;
+  return { ...s, level, exp, ...(s.autoGoal || crossed ? { goal: defaultGoal(level), autoGoal: true } : {}) };
 }
+
+// 저금통은 하루 개수 하나로만 켜고 끈다. 0개가 끈 상태고, 끄기 전 개수는 pigBefore 에 남긴다.
+export const pigPatch = (s, n) => ({ pigDaily: n, pigBefore: n || s.pigDaily || s.pigBefore, use: { ...s.use, piggyBank: true },
+  ...(n && s.pigMode === "owned" && !s.bag.piggyBank ? { pigMode: "both" } : {}) });
 
 export function withItem(s, key, count) {
   return {
@@ -136,13 +153,13 @@ const ranges = {
   park: [0, 7], sunday: [0, 7], tickets: [0, 9999], specialPct: [0, 1000],
   dailyPct: [0, 100, .001], weeklyPct: [0, 100, .001], stage: [0, 2], mechLimit: [0, 50],
   counted: [0, 50000], mechStages: [0, 3], attended: [0, 40], pass: [0, 3], passLevel: [0, 30],
-  claimFree: [0, 30], claimExp: [0, 30], claimPremium: [0, 30], pigDaily: [0, 3], monster: [0, 299],
+  claimFree: [0, 30], claimExp: [0, 30], claimPremium: [0, 30], pigDaily: [0, 3], pigBefore: [1, 3], monster: [0, 299],
   supply: [0, 7200, 6], sauna: [0, 48, .5], frozen: [0, 10], frigid: [0, 1],
   snowHours: [0, 24, .5], steam: [0, 8], parkDrink: [0, 6], dayDrink: [0, 6], huntDrink: [0, 6],
   winterPower: [0, 15], dawnMinutes: [1, 30], farmMinutes: [1, 30], parkMinutes: [1, 30],
   epicMinutes: [1, 100], dailyMinutes: [1, 100], farmLimit: [0, 500],
   ticketPrice: [0, 1e11], meso: [0, 1e13], doping: [0, 1000, .1], dopingPrice: [0, 1e12],
-  prevLevel: [260, 299], prevExp: [0, 99.999, .001], donePark: [0, 7], freeLeft: [0, 2], weekPark: [0, 49],
+  prevLevel: [260, 299], prevExp: [0, 99.999, .001], donePark: [0, 7], freeLeft: [0, 2], freeBefore: [0, 2], weekPark: [0, 49],
   pigUsed: [0, 3], mechs: [0, 50], bombs: [0, 5], gauge: [0, 100, 10], progress: [0, 499],
   attendedWeek: [0, 5], buyAttend: [0, 40], opened: [0, 5], logins: [0, 7], weekKills: [0, 9999999],
   bossMissions: [0, 2], buyPass: [0, 30], firstSupply: [0, 86400], firstSauna: [0, 48, .5],
@@ -179,11 +196,22 @@ export function restoreFields(data, today) {
     else if (enums[key]?.includes(x)) result[key] = x;
     else if (!enums[key] && ranges[key] && validNumber(x, ranges[key])) result[key] = x;
   }
+  // 표시가 없던 예전 저장값의 경험치는 직접 적은 것으로 본다.
+  if (typeof data.expSet !== "boolean") result.expSet = data.exp !== undefined;
   if (clock(data.time)) result.time = data.time;
   if (seasonDate(data.paidOn)) result.paidOn = data.paidOn < result.date ? result.date : data.paidOn;
   if (dayNumber(data.prevDate) !== null && data.prevDate >= "2026-01-01" && data.prevDate <= MISSION_END) result.prevDate = data.prevDate;
   const selected = (list, allow) => [...new Set(Array.isArray(list) ? list.filter(allow) : [])];
-  result.special = selected(data.special, day => seasonDate(day) && isSunday(day) && day >= result.date);
+  const picked = selected(data.special, day => seasonDate(day) && isSunday(day) && day >= result.date);
+  // 예전 저장값에서 비어 있던 저금통과 선데이 메이플은 끈 것이 아니라 옛 기본값이다.
+  const earlier = !(data.revision >= INPUT_REVISION);
+  if (earlier) {
+    result.specialAuto = !picked.length;
+    if (!picked.length) result.specialPct = base.specialPct;
+    if (!data.pigDaily && data.use?.piggyBank !== false) result.pigDaily = initialInput(result.date).pigDaily;
+  }
+  if (data.use?.piggyBank === false) result.pigDaily = 0;
+  if (!result.specialAuto) result.special = picked;
   result.warm = selected(data.warm, id => typeof id === "string" && Object.hasOwn(WARMUP_REWARDS, id));
   for (const key of ITEMS) {
     if (validNumber(data.bag?.[key], [0, ITEM_LIMITS[key]])) result.bag[key] = data.bag[key];
@@ -192,6 +220,7 @@ export function restoreFields(data, today) {
   for (const key of itemFlags) if (typeof data.use?.[key] === "boolean") result.use[key] = data.use[key];
   for (const key of TIMING_KEYS) if (validNumber(data.hold?.[key], [260, 299])) result.hold[key] = data.hold[key];
   for (const key of RATES) if (validNumber(data.advRates?.[key], [0, 1e12])) result.advRates[key] = data.advRates[key];
+  result.use.piggyBank = true;
   if (result.monster < 260) result.monster = 0;
   if (!result.measured) result.measuredBasis = -1;
   if (result.hold.hyperPotion <= 284) result.hold.hyperPotion = 0;
@@ -241,6 +270,12 @@ function legacyFields(old, today) {
 function decode(text) {
   try { return record(JSON.parse(text)); } catch { return {}; }
 }
+/** 다른 날 저장해 둔 입력인지. 오늘 날짜로 옮겨도 레벨과 경험치는 그날 값이다. */
+export function savedBefore(storage, today) {
+  const { date, followToday } = decode(storage.getItem(STORAGE_KEY));
+  return followToday !== false && seasonDate(date) && date < today;
+}
+
 export function readInput(storage, today = todayInput()) {
   const current = decode(storage.getItem(STORAGE_KEY));
   if (Object.keys(current).length) return restoreFields(current, today);

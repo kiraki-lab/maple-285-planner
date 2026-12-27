@@ -112,7 +112,7 @@ function Hunt() {
   const { s, units } = usePlanner();
   return <>
     <div className="form">
-      <Field name="hunt" label="하루 30분 × 횟수" /><Field name="kills" label="30분에 잡는 마릿수" />
+      <Field name="kills" label="30분에 잡는 마릿수" />
       <Field name="measured" label="30분 실제 경험치 (%)" /><Field name="extra" label="그 밖의 추가 경험치 (%)" />
     </div>
     <p className="helper gap8">실제 경험치가 0이면 내 레벨 몬스터를 잡는 마릿수로 계산합니다. 직접 잰 값에는 쿠폰과 버프를 포함하고 D.Va와 별도 보상은 빼세요.</p>
@@ -155,7 +155,7 @@ function Park() {
       <Field name="park" label="월~토 하루 판수" /><Field name="sunday" label="일요일 판수" />
       <Runs /><Field name="weekPark" label="오늘 포함 이번 주 판수" /><Field name="tickets" label="보유한 추가 무료 이용권" />
     </div>
-    <p className="helper gap8">하루 최대 7판, 무료 두 판과 이용권을 먼저 쓰고 이후 한 판에 600 MP입니다. 일반 일요일은 +50%입니다.</p>
+    <p className="helper gap8">하루 최대 7판, 무료 두 판과 이용권을 먼저 쓰고 이후 한 판에 600 메포입니다. 일반 일요일은 +50%입니다.</p>
     <Check name="freeOnly" label="두 판 이하로 정하면 무료분만 사용">오늘 다른 캐릭터로 무료 판수를 썼다면 남은 무료 판수와 이용권까지만 돕니다.</Check>
     <h3>몬스터파크 주간 퀘스트</h3><Check name="questDone" label="이번 주 보상 수령 완료" />
     <div className="form"><Field name="weeklyPct" label="주간 1회 실제 경험치 (%)" />
@@ -213,7 +213,7 @@ function Attendance() {
   return <>
     <Check name="attend" label="출석 보상 받기 · 2월 17일까지" />
     <div className="form"><Field name="attended" label="현재까지 누계" /><Field name="attendedWeek" label="이번 주 누계" />
-      <Field name="buyAttend" label="지난 주차 보충 구매 (1회 3,000 MP)" wide /></div>
+      <Field name="buyAttend" label="지난 주차 보충 구매 (1회 3,000 메포)" wide /></div>
     <Check name="attendedToday" label="오늘 이미 받음" /><Check name="attendCoupons" label="받은 3배 쿠폰을 사냥에 사용" />
     <p className="helper gap8">지난 주차에서 빠진 횟수 중 실제 구매 가능한 수량만 적으세요.</p>
     <Note>앞으로 받을 몫만 셉니다. 남은 사우나와 상급 교환권은 「보상 쓰는 때」에 따로 넣을 수 있습니다.</Note>
@@ -262,7 +262,7 @@ function Pass() {
         <Field name="passLevel" label="현재 패스 단계" /><Field name="opened" label="이번 주 열린 단계" onChange={edited} />
         <Field name="logins" label="이번 주 접속 일수" /><Field name="weekKills" label="이번 주 사냥 마릿수" />
         <Field name="weekPark" label="이번 주 몬파 판수" /><Field name="bossMissions" label="이번 주 완료한 추가 미션" />
-        <Field name="buyPass" label="지난 주차 보충 구매 (1단계 1,000 MP)" wide />
+        <Field name="buyPass" label="지난 주차 보충 구매 (1단계 1,000 메포)" wide />
       </div>
       <Check name="loginDone" label="오늘 접속은 이미 반영" /><Check name="epicDone" label="이번 주 에픽 완료" />
       <p className="helper">몬파 패스 미션은 주 7판입니다. 이미 진행도에 반영된 횟수를 넣어 주세요.</p>
@@ -422,7 +422,7 @@ function Contents({ id }) {
       <Check name="adjustSauna" label="이번 주만 다르게 구매" />
       <div className="form"><Field name="firstSauna" label="이번 주 남은 구매 시간" wide /></div>
       <Check name="saunaEven" label="요일별로 나누어 사용" />
-      <p className="helper gap8">목요일부터 한 주에 최대 48시간, 1시간에 3,000 MP입니다. 이용권을 먼저 쓰고 구매한 시간을 씁니다.</p>
+      <p className="helper gap8">목요일부터 한 주에 최대 48시간, 1시간에 3,000 메포입니다. 이용권을 먼저 쓰고 구매한 시간을 씁니다.</p>
     </>;
     case "expiry": return <div className="form">{ITEMS.map(item => <Deadline key={item} item={item} />)}</div>;
     default: return null;
@@ -436,6 +436,7 @@ function collect(s, id, form) {
     if (!name || input.tagName === "BUTTON") continue;
     if (name === "special" || name === "warm") {
       next[name] = new FormData(form).getAll(name);
+      if (name === "special" && next.special.join() !== s.special.join()) next.specialAuto = false;
       continue;
     }
     const value = input.type === "checkbox" ? input.checked :
@@ -457,7 +458,7 @@ function collect(s, id, form) {
   }
   next.weekPark = Math.max(next.donePark, next.weekPark);
   if (id === "dvaHunt" && next.bomb && !next.use.dvaBomb) next.use = { ...next.use, dvaBomb: true };
-  if (id === "item:piggyBank" && next.pigDaily) next.use = { ...next.use, piggyBank: true };
+  if (id === "item:piggyBank") next.pigBefore = next.pigDaily || s.pigDaily || s.pigBefore;
   if (id === "saunaBought" && (next.sauna || next.bag.sauna || next.firstSauna)) next.use = { ...next.use, sauna: true };
   if (id === "supply" || id === "warmup") next.use = { ...next.use, [id]: true };
   if (next.bag.hyperPotion284) next.hyper = "received";

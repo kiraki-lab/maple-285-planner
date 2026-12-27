@@ -12,7 +12,7 @@ const freeMP = {
   buyPass: 0, buyAttend: 0, sauna: 0, adjustSauna: false,
 };
 const choices = [
-  ["무료 두 판", {}], ["일요일만 7판", { sunday: 7 }], ["매일 7판", { park: 7, sunday: 7 }],
+  ["무료 두 판", {}], ["월~토 2판 · 일 7판", { sunday: 7 }], ["매일 7판", { park: 7, sunday: 7 }],
   ["에픽 총 5배", { stage: 1 }], ["에픽 총 9배", { stage: 2 }],
   ...[1, 6, 12].map(sauna => ["사우나 주 " + sauna + "시간", { sauna }]),
 ];
@@ -45,6 +45,7 @@ function BestRoute({ rows }) {
     {plan.target.days === 0 ? <Note>현재 레벨이 목표에 도달했습니다. 목표 레벨을 올리면 비용을 비교할 수 있습니다.</Note> : <>
       <div className="chips gap16">{options.map(n => <button key={n} className={"chip" + (weeks === n ? " active" : "")}
         aria-pressed={weeks === n} onClick={() => setEarly(n)}>{n ? n + "주 당기기" : plan.target.date ? "현재 도달일" : "3월 17일"}</button>)}</div>
+      <div className="nowRoute"><Pair label="지금 일과">{mp(cost(plan))}<small>{s.parkOn ? "월~토 " + s.park + "판 · 일 " + s.sunday + "판" : "몬파 제외"}</small></Pair></div>
       <div className="pick"><h3><Icon name="spark" />{title}</h3>
         <strong data-result="best">{best.target.date ? md(best.target.date) + " · " + best.target.days + "일째" : point(best.seasonEnd)} · {mp(spent)}</strong>
         <p>{summary(best, s)}</p>
@@ -76,7 +77,7 @@ function Route({ label, patch, result, base, cash }) {
     Math.abs(delta) + "일 " + (delta > 0 ? "단축" : "늦음");
   const amount = cash == null ? cost(result) : cash;
   const added = cash == null ? amount - cost(base) : 0;
-  const rate = delta == null ? "—" : added > 0 ? fmt(delta * 10000 / added, 2) + "일 / 1만 MP" : "추가 비용 없음";
+  const rate = delta == null ? "—" : added > 0 ? fmt(delta * 10000 / added, 2) + "일 / 1만 메포" : "추가 비용 없음";
   return <div className="route">
     <div><b>{label}</b><small>{targetText(target)}</small></div>
     <div><b className="purple">{change}</b><small>{!target.date ? "3/17 " + point(seasonEnd) : target.days ? target.days + "일째" : "이미 달성"}</small></div>
@@ -126,14 +127,15 @@ function Products() {
     piggyBankMeso: s.ticketPrice, piggyBankMonsterLevel: units.monster, mesoPer1000Points: s.meso ? s.meso / 10 : undefined };
   const [park, epic, upgrade, sauna, pig] = compareExpProducts(args);
   const [sunday] = compareExpProducts({ ...args, sunday: true });
-  const ranked = [["일요일 몬파 1판", sunday], ["평일 몬파 1판", park], ["에픽 기본 → 1단계", epic],
+  const [eventPark] = compareExpProducts({ ...args, parkBonusPct: args.parkBonusPct + 300 });
+  const ranked = [["선데이 메이플 몬파 1판", eventPark], ["일요일 몬파 1판", sunday], ["평일 몬파 1판", park], ["에픽 기본 → 1단계", epic],
     ["에픽 1 → 2단계", upgrade], ["사우나 1시간", sauna]].sort((a, b) => b[1].rawPerPoint - a[1].rawPerPoint);
   const total = plan.piggyBank;
-  const breakEven = value => fmt(value, 2) + " MP" + (s.meso ? " (" + fmt(value * s.meso / 10000) + " 메소)" : "");
+  const breakEven = value => fmt(value, 2) + " 메포" + (s.meso ? " (" + fmt(value * s.meso / 10000) + " 메소)" : "");
   return <>
     <section className="panel pad"><Group title="상품별 효율"><Tag>Lv.{s.level}</Tag></Group>
-      <p className="helper">1,000 MP당 추가 경험치가 큰 순서입니다. 에픽은 늘어난 양만 비교합니다.</p>
-      <table className="gap8"><thead><tr><th>한 번 구매</th><th className="num">MP</th><th className="num">1천 MP당</th></tr></thead>
+      <p className="helper">1,000 메포당 추가 경험치가 큰 순서입니다. 에픽은 늘어난 양만 비교합니다.</p>
+      <table className="gap8"><thead><tr><th>한 번 구매</th><th className="num">메포</th><th className="num">1천 메포당</th></tr></thead>
         <tbody>{ranked.map(([label, row]) => <tr key={label}><td>{label}</td><td className="num">{fmt(row.maplePoints)}</td>
           <td className="num"><b className="purple">{pct(row.percentPer1000Points, 3)}</b></td></tr>)}</tbody></table>
       <Open id="per" className="text gap8">계산식 보기<Icon name="right" size={14} /></Open>
@@ -148,16 +150,16 @@ function Products() {
         <Pair label="100만 메소당 증가">{pct(pig.percentPerMillionMeso, 4)}</Pair>
         <Pair label={"직접 교환 " + total.exchanges + "장 전부 구매"}>{fmt(total.exchangeMeso)} 메소</Pair>
         {total.entries > 0 && <Pair label={"응모 티켓도 산다면 총 " + (total.entries + total.exchanges) + "장"}>{fmt(total.withEntryMeso)} 메소</Pair>}
-        {s.meso > 0 && <Pair label="1천 MP 상당의 증가">{pct(pig.percentPer1000Points, 4)}</Pair>}
+        {s.meso > 0 && <Pair label="1천 메포 상당의 증가">{pct(pig.percentPer1000Points, 4)}</Pair>}
       </>}
-      <p className="helper gap8">직접 얻은 교환권은 구매 비용이 없습니다. 메소는 MP 지출 합계에 넣지 않습니다.</p>
+      <p className="helper gap8">직접 얻은 교환권은 구매 비용이 없습니다. 메소는 메포 지출 합계에 넣지 않습니다.</p>
     </section>}
     <section className="panel pad"><Group title="도핑 가격 비교"><Open id="hunt">사냥 설정</Open></Group>
       <p className="helper">30분 동안 받는 추가 경험치를 에픽 1단계 구매분과 견줍니다. 시세는 직접 입력합니다.</p>
       <div className="form gap16"><Market name="doping" title="30분 추가율 (%)" /><Market name="dopingPrice" title="도핑 가격 (메소)" />
-        <Market name="meso" title="1만 MP에 해당하는 메소" wide /></div>
+        <Market name="meso" title="1만 메포에 해당하는 메소" wide /></div>
       <Note>30분에 {plus(atLevel(s.level, epic.dopingRaw))} · 같은 효율의 가격은 <b>{breakEven(epic.breakEven)}</b>입니다.
-        {price != null && <><br />입력한 가격은 {fmt(price, 2)} MP로 {price === epic.breakEven ? "효율이 같습니다." :
+        {price != null && <><br />입력한 가격은 {fmt(price, 2)} 메포로 {price === epic.breakEven ? "효율이 같습니다." :
           epic.cheaperDoping ? "도핑 쪽이 더 저렴합니다." : "에픽 1단계 쪽이 더 저렴합니다."}</>}</Note>
       <details className="block"><summary>추가율별 가격과 식</summary>
         {[10, 20, 50, 70, 100, 200, 300].map(n => <Pair key={n} label={"+" + n + "%"}>
