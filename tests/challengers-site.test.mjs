@@ -368,12 +368,12 @@ test("5차 ② 일과로 저장된 과거 300레벨을 지우고 265를 넣는 �
   }
 });
 
-test("새 285 계획은 그란디스와 에픽, 스노우 러시를 켜고 익몬과 보스는 선택 전으로 둔다", () => {
+test("새 285 계획은 그란디스·에픽·스노우 러시·출석을 켜고 옛 스위치와 보스 선택은 유지한다", () => {
   const panel = expPanel(expScreen({}));
-  for (const label of [copy.expGrandis, copy.expEpic, copy.expSnowRush, copy.expPassBoosters]) {
+  for (const label of [copy.expGrandis, copy.expEpic, copy.expSnowRush, copy.expPassBoosters, copy.expWhite]) {
     assert.ok(panel.includes('role="switch" checked=""/>' + label), label);
   }
-  for (const label of [copy.expExtreme, copy.expWarmup, copy.expWhite, copy.expSteam]) {
+  for (const label of [copy.expExtreme, copy.expWarmup, copy.expSteam]) {
     assert.ok(panel.includes('role="switch"/>' + label), label);
   }
   assert.match(panel, /<details class="ch-category ch-exp-bosses"><summary>주간 보스 · 0\/12마리<\/summary>/);
@@ -428,10 +428,14 @@ test("D.Va 메카와 자폭은 원천 막대와 하루 합계에 각각 한 번�
   assert.ok(html.includes(copy.expEventMissing));
 });
 
-test("새 기본값의 날짜와 사우나 구매 비교를 285 화면에서 재현한다", () => {
-  for (const [saunaHoursPerWeek, day, elapsed] of [[0, "2027-02-07", 52], [48, "2027-01-04", 18]]) {
+test("저장된 출석 선택과 사우나 구매에 따른 도달일을 285 화면에서 재현한다", () => {
+  // 기존 부분 저장은 출석 선택을 유지한다. 새 계획의 기본 일과와 별도로 검증한다.
+  for (const [saunaHoursPerWeek, whiteArcus, day, elapsed] of [
+    [0, undefined, "2027-02-03", 48], [48, undefined, "2027-01-04", 18],
+    [0, true, "2027-01-28", 42], [48, true, "2027-01-03", 17],
+  ]) {
     const panel = expPanel(expScreen({ character: { level: 262, exp: 0 }, routine: { huntHalfHours: 4, parkRuns: 7 },
-      expPlan: { daily: { grandis: true }, events: { dvaHunt: false }, expPass: true, huntPctPer30: 2, saunaHoursPerWeek } }));
+      expPlan: { daily: { grandis: true }, events: { dvaHunt: false, whiteArcus }, expPass: true, huntPctPer30: 2, saunaHoursPerWeek } }));
     assert.ok(panel.includes(copy.expReach(day, elapsed)));
     assert.ok(panel.includes(copy.expRow(284, day, elapsed)));
     assert.ok(panel.includes(copy.expRow(285, day, elapsed)));
@@ -458,7 +462,9 @@ test("원천 막대는 8색 이내로 묶고 하루별 합계에는 결정 두 �
   const row = html.match(/<tbody><tr>(.*?)<\/tr>/)[1];
   const previous = expPanel(expScreen({ ...input, expPlan: { ...input.expPlan,
     events: { ...input.expPlan.events, dvaHunt: false } } }));
-  assert.match(previous.match(/<tbody><tr>(.*?)<\/tr>/)[1], /관측 1회.*270 · 8.951%.*<td>500.002<\/td>/);
+  // 농장 4장 사용. 받은 12,319,356,797,666 중 262·264·266·268에서 8,349,227,792,641 소모.
+  // 기존 화면은 합계만 첫 분모로 환산한다. 실제 채운 게이지 합은 엔진에서 별도 검사한다.
+  assert.match(previous.match(/<tbody><tr>(.*?)<\/tr>/)[1], /관측 1회.*270 · 73.351%.*<td>697.296<\/td>/);
   for (const key of Object.keys(copy.expAddedNames)) assert.ok(row.includes(copy.expShort[key] + " "), key);
   assert.ok(!row.includes(copy.expOther));
   assert.doesNotMatch(html, /undefined|NaN|Infinity|문구 필요|실측|조사|하루1소재|<sup\b|https?:\/\//);
@@ -475,10 +481,13 @@ test("2월 18일 실제 한국 시각으로 만료 안내와 계산이 함께 �
       return createElement(planner.PlannerView, { state, active: 4, open: false });
     }));
   }
-  const early = atTime("01:59:59");
+  const early = atTime("01:58:20");
+  const tooLate = atTime("01:59:59");
   const expired = atTime("02:00:00");
   assert.ok(early.includes(copy.expCrystalHelp));
   assert.ok(early.includes(copy.expTop(copy.expAddedNames.frigidCrystal)));
+  assert.ok(tooLate.includes(copy.expCrystalHelp));
+  assert.doesNotMatch(tooLate, /가장 많이 오르는 곳|혹한의 결정 [\d.]+/);
   assert.ok(expired.includes(copy.expCrystalExpired));
   assert.ok(expired.includes(copy.expWinterEnded));
   assert.doesNotMatch(expired, /가장 많이 오르는 곳|혹한의 결정 [\d.]+|스노우 러시 결정 받기/);
@@ -618,7 +627,12 @@ test("285까지 탭의 서버 HTML은 공용 일과로 주문 14의 날짜를 �
   assert.equal(panel.match(/<details /g).length, 5);
   assert.doesNotMatch(panel, /<details[^>]*open/);
   assert.ok(panel.indexOf(copy.expWorld) > panel.indexOf(copy.expBasis));
-  assert.ok(panel.includes("<summary>계산 기준</summary><p class=\"ch-warning\">" + copy.expMissing));
+  // 옛 저장도 하루 7판이면 첫날 주간 퀘스트를 받아 추가 원천용 경고를 쓴다.
+  assert.ok(panel.includes("<summary>계산 기준</summary><p class=\"ch-warning\">" + copy.expEventMissing));
+  assert.ok(panel.includes(copy.expShort.extremePark + " "));
+  const noPark = expPanel(expScreen({ ...input, routine: { ...input.routine, parkRuns: 0 } }));
+  assert.ok(noPark.includes("<summary>계산 기준</summary><p class=\"ch-warning\">" + copy.expMissing));
+  assert.ok(!noPark.includes(copy.expShort.extremePark + " "));
   for (const label of [...Object.values(copy.expItemNames), ...Object.values(copy.expTags), ...Object.values(copy.expNames)]) {
     assert.ok(panel.includes(label), label);
   }

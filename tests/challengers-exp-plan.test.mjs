@@ -20,10 +20,13 @@ const hunt = { huntHalfHours: 4 };
 const routine = { ...hunt, parkRuns: 7 };
 
 // 주문 11~14의 독립 시험 40개는 당시의 원천만 켜고 기대값을 유지한다.
-const noNewEvents = { snowRush: false, passBoosters: false, dvaHunt: false };
+const noNewEvents = { snowRush: false, passBoosters: false, dvaHunt: false, whiteArcus: false };
 const noNewRoutine = { daily: { grandis: false }, weekly: { epicDungeon: false } };
 const planExp = input => planWithSources({
-  ...input, routine: { ...input.routine, ...noNewRoutine }, events: noNewEvents,
+  ...input, routine: { blueberryPerDay: 2, ...input.routine, ...noNewRoutine }, events: noNewEvents,
+  // 이 묶음은 옛 손계산의 고정 주간 점수·일반 판만 검산한다. 새 기본 일정은 별도 시험한다.
+  pass: input.pass?.pointsPerWeek === 0 ? input.pass : { mode: "weekly", ...input.pass },
+  toggles: { ...input.toggles, weeklyQuest: false },
 });
 
 // 날짜는 보고서의 손계산에서 고정. 레벨 점프가 목표를 뛰어넘어도 도달로 센다.
@@ -186,7 +189,8 @@ test("교환권 한 장과 사우나 5초 직후에 각각 레벨이 오르면 �
 test("표의 끝인 300에 닿으면 쓰지 않은 아이템은 남는다", () => {
   for (const key of ["adv", "sauna", "coupon4x"]) {
     const result = planExp({ current: at(299, required(299) - 1), pass: noPass,
-      routine: key === "coupon4x" ? hunt : {}, owned: { [key]: 2 }, milestones: [300] });
+      // 291 이상 상급권은 업데이트 818 이후 미확인. 경계 산술용 1 EXP 입력을 명시한다.
+      routine: key === "coupon4x" ? hunt : { advRawByLevel: { 299: 1 } }, owned: { [key]: 2 }, milestones: [300] });
     assert.equal(result.milestones[0].days, 1);
     assert.equal(result.remaining[key], 1);
   }
@@ -524,7 +528,7 @@ function isolated({ current = at(260), daily, weekly, routine, events, ...rest }
 }
 const sum = (result, column, key) => result.ledger.reduce((n, day) => n + (day[column][key] ?? 0), 0);
 
-test("새 계획은 그란디스·에픽을 켠다. 주간 보스·익몬·유료 단계와 미확인 보상은 더하지 않는다", () => {
+test("새 계획은 그란디스·에픽·출석을 켜며 판수가 모자란 주간 퀘스트는 주지 않는다", () => {
   const result = planWithSources({ current: at(260), pass: noPass });
   const first = result.ledger[0];
   assert.equal(first.sources.grandis, 62_433_983_505);
@@ -533,7 +537,10 @@ test("새 계획은 그란디스·에픽을 켠다. 주간 보스·익몬·유�
   assert.equal(first.sources.bosses ?? 0, 0);
   assert.equal(first.sources.extremePark ?? 0, 0);
   assert.equal(sum(result, "received", "frigidCrystal"), 0);
-  assert.equal(sum(result, "received", "booster"), 0);
+  assert.equal(sum(result, "received", "booster"), 4 * 10);
+  assert.equal(result.ledger.filter(d => d.observation).length, 40);
+  assert.equal(sum(result, "sources", "extremePark"), 0);
+  assert.equal(result.maplePoints.total, 0);
   assert.equal(result.ledger.filter(row => row.sources.grandis).length, 91);
   assert.equal(result.ledger.filter(row => row.sources.epicDungeon).length, 13);
   assert.ok(result.assumptions.includes("earlyGrandisEstimate"));
@@ -581,16 +588,17 @@ test("에픽은 해금된 최상위 한 곳을 기본 보상으로 한 번만 �
   }
 });
 
-test("익몬은 일요일에도 일반 몬파 배율을 받지 않는다. 그 뒤 에픽은 갱신된 레벨로 계산한다", () => {
-  const weekly = { extremePark: true, epicDungeon: true };
-  const sunday = isolated({ current: at(260, 0, "2026-12-20"), weekly, routine: { parkRuns: 1 } });
+test("주간 퀘스트는 일요일 배율을 받지 않는다. 그 뒤 에픽은 갱신된 레벨로 계산한다", () => {
+  const weekly = { parkRunsThisWeek: 5, epicDungeon: true };
+  const sunday = isolated({ current: at(260, 0, "2026-12-20"), weekly: { ...weekly, parkRunsThisWeek: 4 },
+    routine: { parkRuns: 1 } });
   assert.equal(sunday.ledger[0].sources.extremePark, 265_200_247_559);
   assert.equal(sunday.ledger[0].sources.park, 37_474_604_460 * 1.5);
   const change = isolated({ current: at(279, required(279) - 1), weekly }).ledger[0];
   assert.equal(change.sources.extremePark, 780_224_587_118);
   assert.equal(change.sources.epicDungeon, 1_039_200_000_000);
   assert.equal(change.level, 280);
-  const late = isolated({ current: at(285), weekly: { extremePark: true } });
+  const late = isolated({ current: at(285), weekly: { parkRunsThisWeek: 5 } });
   assert.equal(late.ledger[0].sources.extremePark, 1_036_056_075_000);
   assert.equal(late.bottleneck, "extremePark");
 });
@@ -600,7 +608,7 @@ test("수요일 시작은 그날과 다음 목요일, 완료한 주를 빼도 �
   const weekly = { epicDungeon: true, extremePark: true, bosses: ["damien-hard", "lotus-hard"] };
   const boss = (3_434_980 + 3_462_860) * 10_000;
   for (const skipWeek of [0, 1]) {
-    const r = isolated({ current, weekly: { ...weekly, skipWeek }, pass: { pointsPerWeek: 100 } });
+    const r = isolated({ current, weekly: { ...weekly, skipWeek }, routine: { parkRuns: 7 }, pass: { pointsPerWeek: 100 } });
     assert.deepEqual(r.ledger.slice(0, 3).map(d => d.sources.bosses), [skipWeek ? 0 : boss, boss, 0]);
     assert.deepEqual(r.ledger.slice(0, 3).map(d => d.passPoints), [100, 200, 200]);
     for (const name of ["epicDungeon", "extremePark", "bosses"]) {
@@ -741,9 +749,10 @@ test("3/18 새벽의 VIP 부스터는 월드 효과만 남는다. 120억 부족�
   }
 });
 
-test("폭실리언 두 결정은 2/18 02:00부터 못 쓴다. 마감 전 100초씩 한 번에 하나만 누른다", () => {
+test("폭실리언 두 결정은 2/18 02:00 전에 100초를 마칠 수 있는 수량만 쓴다", () => {
   const owned = { frigidCrystal: 1, frozenCrystal: 80, booster: 1 };
-  for (const [time, frigid, frozen] of [["00:00", 1, 71], ["01:56:40", 1, 1], ["01:59:59", 1, 0],
+  for (const [time, frigid, frozen] of [["00:00", 1, 71], ["01:56:40", 1, 1], ["01:58:20", 1, 0],
+    ["01:58:21", 0, 0], ["01:59:59", 0, 0],
     ["02:00", 0, 0], ["02:00:01", 0, 0], ["12:00", 0, 0]]) {
     const r = isolated({ current: { ...at(260, 0, "2027-02-18"), time }, owned });
     assert.equal(sum(r, "used", "frigidCrystal"), frigid);
@@ -758,7 +767,7 @@ test("폭실리언 두 결정은 2/18 02:00부터 못 쓴다. 마감 전 100초�
   assert.equal(later.remaining.frigidCrystal, 1);
 });
 
-test("러스티 튜닝은 몬파·익몬, 그란디스, 에픽의 해당 단계만 더하고 일요일은 합산한다", () => {
+test("러스티 튜닝은 몬파·주간 퀘스트, 그란디스, 에픽의 해당 단계만 더하고 일요일은 합산한다", () => {
   for (const [day, park, grandis, epic] of [
     ["2026-12-17", 30, 0, 0], ["2026-12-23", 30, 0, 0], ["2026-12-24", 30, 30, 0],
     ["2026-12-30", 30, 30, 0], ["2026-12-31", 30, 30, 130], ["2027-01-27", 30, 30, 130],
@@ -767,7 +776,7 @@ test("러스티 튜닝은 몬파·익몬, 그란디스, 에픽의 해당 단계�
   ]) assert.deepEqual(steamBonuses(day, true), { park, grandis, epic });
   const r = isolated({ current: at(285, 0, "2027-02-07"), events: { steamEngine: true },
     routine: { parkRuns: 1, extraExpPct: 300 }, daily: { grandis: true },
-    weekly: { extremePark: true, epicDungeon: true } });
+    weekly: { parkRunsThisWeek: 4, epicDungeon: true } });
   const first = r.ledger[0].sources;
   assert.equal(first.park, 156_017_856_000 * 19 / 10);
   assert.equal(first.extremePark, 1_036_056_075_000 * 14 / 10);
@@ -906,11 +915,15 @@ test("모든 원천을 섞어도 버닝·하이퍼·사우나 소수 EXP와 재�
   assert.equal(sum(r, "received", "booster"), 30 + 40 + 40);
 });
 
-test("262 대표 조건에서 새 기본 원천만 켜면 2월 7일과 1월 4일에 도달한다", () => {
-  for (const [saunaHoursPerWeek, date, days] of [[0, "2027-02-07", 53], [48, "2027-01-04", 19]]) {
-    const r = planWithSources({ current: at(262), routine: { ...routine, huntPctPer30: 2, saunaHoursPerWeek },
-      pass: { expPass: true, pointsPerWeek: 500 }, events: { dvaHunt: false } });
+test("262 대표 조건에서 출석과 하루 7판 중 주간 보상을 포함한 도달일을 독립 계산과 대조한다", () => {
+  // 독립.mjs 단계 6 (두 판 예산·균등 사우나). 285 도달일 전날까지 비교한다.
+  for (const [saunaHoursPerWeek, date, days] of [[0, "2027-01-28", 43], [48, "2027-01-03", 18]]) {
+    const r = planWithSources({ current: at(262), routine: { ...routine, blueberryPerDay: 2, huntPctPer30: 2, saunaHoursPerWeek },
+      pass: { mode: "missions", expPass: true, pointsPerWeek: 500 }, events: { dvaHunt: false } });
     assert.deepEqual(r.reachBy285, { date, days });
+    assert.equal(r.ledger[0].observation, 1);
+    assert.equal(r.ledger[0].sources.extremePark, 267_239_351_610);
+    assert.equal(r.ledger[0].passPoints, 500);
     assert.ok(r.ledger[days - 2].level < 284);
     assert.equal(r.ledger[days - 1].level, 285);
     assert.equal(r.ledger[days - 1].sources.hyperPotion, 49_263_453_722_414);
@@ -946,7 +959,7 @@ test("D.Va · 테스트월드와 본서버 화면의 메카 한 단계·자폭 9
 });
 
 const dvaPlan = (dvaHunt, options = {}) => isolated({
-  current: at(297), routine: { huntHalfHours: 1 }, events: { dvaHunt }, ...options,
+  current: at(297), routine: { huntHalfHours: 1, blueberryPerDay: 2 }, events: { dvaHunt }, ...options,
 });
 
 test("D.Va · 1월 20일 사냥 30분, 메카 10회와 자폭 1회 손계산과 종료일", () => {
@@ -969,30 +982,56 @@ test("D.Va · 1월 20일 사냥 30분, 메카 10회와 자폭 1회 손계산과 
   assert.deepEqual(dvaPlan(true, late), dvaPlan(false, late));
 });
 
-test("D.Va · 사냥 뒤 메카 도중 279→280이면 남은 단위, 자폭, 결정과 부스터 순으로 단가를 바꾼다", () => {
+test("D.Va · 가동·자폭 사이에 279→280을 넘으면 다음 지급부터 새 단가로 바꾼다", () => {
   const huntExp = 35_247_928_320;
   const low = 3_059_716 * 120, high = 3_436_027 * 168;
+  // 한 번의 가동이 끝난 뒤만 자폭 가능하다. 누적 단계 분포의 생성함수로
+  // i번째에 처음 10단계 이상이 될 확률을 구한다. 첫날은 자폭 잔량이 한 번이다.
+  let distribution = [1], total = 0;
+  const mass = [];
+  for (let i = 1; i <= 10; i++) {
+    const next = Array(3 * i + 1).fill(0);
+    distribution.forEach((weight, j) => {
+      for (const [n, p] of [[1, 15], [2, 8], [3, 2]]) next[j + n] += weight * p;
+    });
+    distribution = next;
+    const charged = next.slice(10).reduce((s, n) => s + n, 0) / 25 ** i;
+    mass.push(charged - total);
+    total = charged;
+  }
+  assert.equal(total, 1);
   for (const units of [0, 73, 370]) {
     const current = at(279, required(279) - huntExp - low * units);
     const [day] = dvaPlan(true, { current, owned: { frigidCrystal: 1, booster: 1 } }).ledger;
     assert.equal(day.level, 280);
     assert.equal(day.sources.hunt, huntExp);
-    assert.equal(day.sources.dvaMech, units * low + (370 - units) * high);
-    assert.equal(day.sources.dvaBomb, 144_313_134_000);
+    let mech = 0, bomb = 0;
+    const unit = () => mech + Math.round(bomb) < low * units ? low : high;
+    for (const p of mass) {
+      mech += 37 * unit();
+      bomb += 250 * unit() * p;
+    }
+    assert.equal(day.sources.dvaMech, mech);
+    assert.equal(day.sources.dvaBomb, Math.round(bomb));
+    assert.equal(day.quantities.dvaMech, 10);
+    assert.ok(Math.abs(day.quantities.dvaBomb - 1) < 1e-12);
     assert.equal(day.sources.frigidCrystal, fieldRaw("frigidCrystal", 280, 0));
     assert.equal(day.sources.booster, fieldRaw("booster", 280, 0));
   }
 });
 
-test("D.Va · 사냥이나 메카가 없으면 자폭도 없고, 게이지 초과분은 다음 날로 넘기지 않는다", () => {
+test("D.Va · 초기 게이지 0이면 가동이 필요하고, 자폭 뒤 다음 가동과 미사용 횟수를 이월한다", () => {
   for (const r of [dvaPlan(true, { routine: { huntHalfHours: 0 } }), dvaPlan(true, { toggles: { hunt: false } }),
     dvaPlan({ mechs: 0, bombs: 1 })]) {
     assert.equal(r.totals.dvaMech, 0);
     assert.equal(r.totals.dvaBomb, 0);
   }
   const five = dvaPlan({ mechs: 5 });
-  const bomb = 242_805_360_000;
-  assert.deepEqual(five.ledger.slice(0, 6).map(day => day.sources.dvaBomb), [0, bomb, 0, bomb, 0, bomb]);
+  // 독립.mjs의 297레벨·매일 5회·6일. 5회 후 10단계 이상 확률은 7.954432%.
+  assert.ok(Math.abs(five.ledger[0].quantities.dvaBomb - 0.07954432) < 1e-12);
+  assert.equal(five.ledger[0].dva.bombsLeft, 1 - 0.07954432);
+  assert.deepEqual(five.ledger.slice(0, 6).map(day => day.sources.dvaBomb),
+    [19_313_787_254, 225_379_180_788, 199_204_366_378, 136_917_804_395, 175_114_804_099, 189_960_548_963]);
   assert.equal(five.ledger[0].sources.dvaMech, 179_675_966_400);
   const noBomb = dvaPlan({ bombs: 0 });
   assert.equal(noBomb.totals.dvaBomb, 0);

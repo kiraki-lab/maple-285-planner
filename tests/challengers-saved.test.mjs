@@ -202,7 +202,7 @@ test("285 입력의 범위 밖 수치와 잘못된 자료형은 기본값으로 
   }
 });
 
-test("새 편집기는 일퀘와 에픽을 켜고 옛 285 저장은 예전 도달일을 그대로 유지한다", async () => {
+test("새 편집기는 출석을 켜고 옛 285 저장은 선택값을 유지하며 하루 7판에서 주간 퀘스트를 계산한다", async () => {
   const { editorExpPlan } = await import("../lib/challengers-saved.mjs");
   const { planExp } = await import("../lib/challengers-exp-plan.mjs");
   const today = "2026-12-17";
@@ -215,7 +215,7 @@ test("새 편집기는 일퀘와 에픽을 켜고 옛 285 저장은 예전 도�
   assert.equal(fresh.events.snowRush.manual, false);
   assert.equal(fresh.events.passBoosters, true);
   assert.deepEqual(fresh.events.dvaHunt, { enabled: true, mechs: 10, bombs: 1 });
-  assert.equal(fresh.events.whiteArcus.enabled, false);
+  assert.equal(fresh.events.whiteArcus.enabled, true);
   for (const k of ["frozenCrystal", "frigidCrystal", "booster"]) assert.equal(fresh.owned[k], 0);
   const saved = parse(JSON.stringify({ expPlan: { ...defaultExpPlan, expPass: true, huntPctPer30: 2 } }), today);
   const old = editorExpPlan(saved, today);
@@ -227,9 +227,15 @@ test("새 편집기는 일퀘와 에픽을 켜고 옛 285 저장은 예전 도�
   const restored = parse(serialize({ ...saved, expPlan: old }, today), today).expPlan;
   assert.deepEqual(restored, old);
   const r = planExp({ current: { level: 262, date: today }, owned: old.owned, events: old.events,
-    pass: { expPass: old.expPass }, routine: { daily: old.daily, weekly: old.weekly,
+    pass: { expPass: old.expPass, level: old.passLevel, pointsPerWeek: old.pointsPerWeek },
+    routine: { daily: old.daily, weekly: old.weekly,
       huntPctPer30: old.huntPctPer30, huntHalfHours: 4, parkRuns: 7 } });
-  assert.deepEqual(r.reachBy285, { date: "2027-02-26", days: 72 });
+  assert.equal(old.events.whiteArcus.enabled, false);
+  assert.equal(r.ledger[0].sources.extremePark, 267_239_351_610);
+  assert.equal(r.ledger[1].sources.extremePark, 0);
+  // 독립.mjs 단계 8. 농장을 당일 쓸 수 있는 만큼 먼저 쓰면 뒤에 쓸 때의 단가와 달라진다.
+  assert.deepEqual(r.reachBy285, { date: "2027-02-19", days: 65 });
+  assert.equal(r.ledger[0].used.blueberry, 4);
   fresh.weekly.bosses.push("damien-hard");
   assert.deepEqual(editorExpPlan(merge(), today).weekly.bosses, []);
 });
