@@ -63,15 +63,20 @@ export function Header({ title, description, children }) {
 export function Pair({ label, children }) {
   return <div className="dataPair"><span>{label}</span><b>{children}</b></div>;
 }
-export function Modal({ title, children, onSubmit, error, action = "적용하기" }) {
+export function Modal({ title, children, onSubmit, error, action = "적용하기", initialFocus }) {
   const { open } = usePlanner();
   const ref = useRef(null);
   const close = () => open("");
   useEffect(() => {
     const node = ref.current;
     node.showModal();
+    const field = initialFocus && node.querySelector("form").elements.namedItem(initialFocus);
+    if (field) {
+      field.focus();
+      if (field.type === "number") field.select();
+    }
     return () => node.close();
-  }, []);
+  }, [initialFocus]);
   function outside(e) {
     if (e.target !== ref.current) return;
     const r = ref.current.getBoundingClientRect();

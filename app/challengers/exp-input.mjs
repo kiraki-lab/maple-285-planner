@@ -93,7 +93,7 @@ export function initialInput(date = EXAMPLE_DATE) {
     burning: true, world: true, hyper: "auto", after285: true,
     hunt: 1, lastHunt: 1, lastPass: 1, kills: 9600, measured: 0, measuredBasis: -1, extra: 0, buff: 0, accumulation: 0, ring: 0, pendant: false, field: 0,
     coupon: true, parkOn: true, park: 2, sunday: 2, freeOnly: true, tickets: 0, special: sundayParkDays(date), specialAuto: true, specialPct: SUNDAY_PARK.pct,
-    daily: true, dailyPct: 0, weeklyPct: 0, epic: true, stage: 0, dva: true, bomb: true, mechLimit: 50,
+    daily: true, dailyPct: 0, weeklyPct: 0, epic: true, stage: 1, dva: true, bomb: true, mechLimit: 50,
     counted: 0, carryKills: false, mechStages: 0,
     attend: true, attended: 0, attendCoupons: true, pass: 1, late: false, passLevel: passLevel(date),
     paidOn: date, claimFree: priorPass(date), claimExp: 0, claimPremium: 0,
@@ -203,7 +203,8 @@ export function validFieldNumber(key, value) {
 export function restoreFields(data, today) {
   data = record(data);
   const base = initialInput(seasonDate(data.date) ? data.date : today.date);
-  const result = { ...base };
+  // 저장 기록에는 명시적으로 선택한 유효한 단계만 복구한다.
+  const result = { ...base, stage: 0 };
   for (const [key, v] of Object.entries(base)) {
     const x = data[key];
     if (typeof v === "boolean" && typeof x === "boolean") result[key] = x;
@@ -266,7 +267,7 @@ function legacyFields(old, today) {
     sunday: routine?.parkRuns, prevLevel: speed?.prevLevel, prevExp: speed?.prevExp, prevDate: speed?.prevDate,
     bag: p?.owned, burning: p?.burning, world: p?.challengersBonus, after285: p?.useBlueberryAfter285,
     measured: p?.huntPctPer30, sauna: p?.saunaHoursPerWeek, extra: p?.extraExpPct,
-    daily: p?.daily?.grandis, snowHours: p?.daily?.desertSnowHours, epic: p?.weekly?.epicDungeon,
+    daily: p?.daily?.grandis, snowHours: p?.daily?.desertSnowHours, epic: p?.weekly?.epicDungeon, stage: 0,
     questDone: p?.weekly?.skipWeek === w, epicDone: p?.weekly?.skipWeek === w,
     pass: p?.expPass ? 2 : 1, late, passLevel: p?.passLevel,
     claimFree: late ? p.passLevel : priorPass(today.date), claimExp: p?.expPass ? (late ? p.passLevel : priorPass(today.date)) : 0,
@@ -290,9 +291,12 @@ export function savedBefore(storage, today) {
 }
 
 export function readInput(storage, today = todayInput()) {
-  const current = decode(storage.getItem(STORAGE_KEY));
+  const raw = storage.getItem(STORAGE_KEY);
+  const current = decode(raw);
   if (Object.keys(current).length) return restoreFields(current, today);
-  const old = decode(storage.getItem(SAVED_INPUT_KEY));
+  const previous = storage.getItem(SAVED_INPUT_KEY);
+  if (raw == null && previous == null) return { ...initialInput(today.date), time: today.time };
+  const old = decode(previous);
   return restoreFields(legacyFields(old, today), today);
 }
 

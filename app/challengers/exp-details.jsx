@@ -61,6 +61,7 @@ function DecemberSummary({ data, title, early }) {
   const alt = plan.dec31.before02WithoutNewPassLevels;
   if (!data) return <><h3>{title}</h3><Note variant="sand">시작 시각에 이미 마감되었습니다.</Note></>;
   const n = data.quantities;
+  const start278 = s.date === DECEMBER ? "12/31 " + s.time + "에 278이라면 필요한 비율" : "12/30 밤 278에서 필요한 비율";
   const duration = [
     ["농장", (n.blueberry || 0) * (early ? s.dawnMinutes : s.farmMinutes) * 60, "#7b5bef"],
     ["일과", data.activitySeconds, "#369287"], ["사냥", n.hunt * 1800, "#61449b"],
@@ -75,17 +76,20 @@ function DecemberSummary({ data, title, early }) {
     {!data.reached && data.missingPercent > 100 && <p className="helper gap8">Lv.{data.level}에서 {pct(100 - data.percent)}를 채운 뒤 경험치 바를 {Math.round((data.missingPercent + data.percent - 100) / 100)}번 더 채우면 280입니다.</p>}
     <Pair label="280까지 더 필요한 게이지">{data.reached ? "달성" : pct(data.missingPercent, 3)}</Pair>
     {!data.reached && <Pair label="남은 경험치">{raw(data.missingExp)}</Pair>}
-    {s.level < 280 && <Pair label="12/30 밤 278에서 필요한 비율">{threshold(data.minimumStart278, true)}</Pair>}
+    {s.level < 280 && <Pair label={start278}>{threshold(data.minimumStart278, true)}</Pair>}
     {early && s.pass !== 0 && alt && <details className="block"><summary>새 패스 단계가 열리지 않으면</summary>
       <Pair label="새벽 2시 전">{point(alt)}</Pair><Pair label="패스">{alt.passLevel}단계</Pair>
-      {s.level < 280 && <Pair label="278에서 필요한 비율">{threshold(alt.minimumStart278, true)}</Pair>}
+      {s.level < 280 && <Pair label={start278}>{threshold(alt.minimumStart278, true)}</Pair>}
       <Pair label="받은 보상">{listItems(alt.received) || "없음"}</Pair></details>}
     {(early || data.activitySeconds > 0) && <>
       <Pair label="소요 시간 / 가능 시간">{seconds(data.timedSeconds)} / {seconds(data.availableSeconds)}</Pair>
       <div className="timebar">{duration.map(([k, t, c]) => <span key={k} style={{ width: t * 100 / data.availableSeconds + "%", background: c }} />)}</div>
       <p className="helper">{duration.map(([label, t]) => label + " " + seconds(t)).join(" · ")}</p>
     </>}
-    <Pair label="플레이">{n.park || 0}판 · 사냥 {minutes((n.hunt || 0) * 30)}</Pair>
+    <Pair label="플레이">몬스터파크 {n.park || 0}판 · 사냥 {minutes((n.hunt || 0) * 30)}</Pair>
+    {early && <Pair label="새벽 반영분">일일 퀘스트 {n.grandis || 0}회 · 에픽 던전 {n.epicDungeon || 0}회</Pair>}
+    {early && !n.epicDungeon && (!s.epic || (s.date === DECEMBER && s.epicDone)) &&
+      <p className="helper gap8">{!s.epic ? "에픽 던전은 꺼 두었습니다." : "이번 주 에픽 던전은 이미 완료했습니다."}</p>}
     <Pair label="패스">{s.pass ? data.passLevel + "단계" : "참여 안 함"}</Pair>
     <Pair label="수령">{listItems(data.received) || "없음"}</Pair><Pair label="실제 사용">{listItems(data.used) || "없음"}</Pair>
     <details className="block"><summary>경험치 계산식과 수량</summary>
@@ -107,7 +111,9 @@ function DecemberDetails() {
   return <Modal title="12월 31일에 280이 될까요?">
     {before ? <Pair label="12/30 밤 예상">{point(before)}</Pair> :
       <Pair label="계산 시작">{md(s.date)} {s.time} · Lv.{s.level} {pct(s.exp, 3)}</Pair>}
-    <Pair label="목요일에 새로 받은 패스 보상">{listItems(pass) || "없음"}</Pair>
+    <Pair label="31일 밤까지 받을 패스 보상">{listItems(pass) || "없음"}</Pair>
+    {s.pass >= 2 && !s.late && <p className="helper gap8">12/31에 주간 미션 5개를 모두 마친 것으로 계산합니다.{" "}
+      <Open id="passProgress" className="text passProgress">실제 진행도 입력 ›</Open></p>}
     <Note variant="sand">크림슨 메카베리 입장권은 12/30 밤까지 받은 경우에만 12/31 새벽 2시 전에 쓸 수 있습니다. 280에 도달한 뒤 입장할 시간을 남겨 두세요. 입장권 경험치는 합계에서 뺐습니다.</Note>
     <DecemberSummary data={dec31.before02} title="새벽 2시 전 · 크림슨" early />
     {dec31.before02 && <Open id="decTime" className="softBtn full gap16">새벽 시간 배분 바꾸기<Icon name="right" size={14} /></Open>}
@@ -269,7 +275,7 @@ export function Details({ id }) {
   }
   if (id === "pool") return <Modal title="비교 범위">
     <Pair label="몬스터파크">현재 판수 · 2/2 · 2/7 · 4/7 · 7/7</Pair>
-    <Pair label="에픽 던전">기본 · 총 5배 · 총 9배</Pair><Pair label="사우나">주 0 · 1 · 3 · 6 · 12 · 24 · 48시간과 현재 설정</Pair>
+  <Pair label="에픽 던전">무료 · 1단계 (5배) · 2단계 (9배)</Pair><Pair label="사우나">주 0 · 1 · 3 · 6 · 12 · 24 · 48시간과 현재 설정</Pair>
     <Note>몬파와 에픽을 껐다면 끈 상태를 유지합니다. 날짜에 맞는 조합 중 비용이 같으면 먼저 도착하는 쪽을 고릅니다.</Note>
   </Modal>;
   return <Modal title="비교 기준">{id === "help:paid" ?

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, dayNumber } from "../../lib/challengers-calendar.mjs";
 import { MISSION_END } from "../../lib/challengers-s5-data.mjs";
-import { PARK, PIGGY_BANK, WINTER_END } from "../../lib/challengers-exp-sources.mjs";
+import { epicReward, PARK, PIGGY_BANK, WINTER_END } from "../../lib/challengers-exp-sources.mjs";
 import {
-  changeLevel, initialInput, isSunday, ITEM_LIMITS, passLevel, SUNDAY_PARK, sundayParkDays, pigPatch, todayRuns, toEngine, usualLevel, validFieldNumber, withItem,
+  changeLevel, isSunday, ITEM_LIMITS, passLevel, SUNDAY_PARK, sundayParkDays, pigPatch, todayRuns, usualLevel, validFieldNumber, withItem,
 } from "./exp-input.mjs";
 import {
   atLevel, cost, firstArrival, fmt, koDate, listItems, md, mp, names, parkPaths, pct, plus, point, quantity, raw, seconds,
@@ -22,7 +22,7 @@ export function NumberBox({ field, label, value, onSet, min, max, suffix = "", o
   const [error, setError] = useState("");
   const input = useRef(null), group = useRef(null), timer = useRef(null);
   const text = draft ?? String(value);
-  const step = field === "hours" ? .5 : null;
+  const step = field === "hours" || field === "quickHours" ? .5 : null;
   const read = raw => {
     const n = Number(raw);
     if (!/^\d+(?:\.\d{0,3})?$/.test(raw) || n < min || n > max) return null;
@@ -88,9 +88,58 @@ function Choices({ label, current, options, onPick }) {
   </div>;
 }
 
+// 목록은 평소 일과와 같은 edit 경로를 사용한다. 직접 입력도 30분 단위를 유지한다.
+function QuickChoice({ label, value, display, options, pick }) {
+  const [shown, setShown] = useState(false);
+  const box = useRef(null), trigger = useRef(null);
+  useEffect(() => {
+    if (!shown) return;
+    const outside = e => { if (!box.current.contains(e.target)) setShown(false); };
+    document.addEventListener("pointerdown", outside);
+    const menu = box.current.querySelector(".entryList");
+    (menu.querySelector('[aria-pressed="true"]') ?? menu.querySelector("button:enabled"))?.focus({ preventScroll: true });
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [shown]);
+  function close() {
+    setShown(false);
+    trigger.current.focus({ preventScroll: true });
+  }
+  function keyDown(e) {
+    if (e.key === "Escape") { close(); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    if (!shown) return setShown(true);
+    const list = [...box.current.querySelectorAll(".entryList button:enabled")];
+    const i = list.indexOf(e.target);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (i + (e.key === "ArrowUp" ? -1 : 1) + list.length) % list.length;
+    list[next].focus();
+  }
+  return <div className="entry quick" ref={box} onKeyDown={keyDown}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShown(false); }}>
+    <label htmlFor={"quick-" + label}>{label}</label>
+    <button type="button" className="entryBox listed" id={"quick-" + label} ref={trigger}
+      aria-label={label + " " + display} aria-expanded={shown} onClick={() => setShown(!shown)}>
+      {display}<Icon name="down" size={15} />
+    </button>
+    {shown && <div className="entryList quickList" role="group" aria-label={label}>
+      {options.map(([id, text, hint, disabled]) => <button key={id} type="button" disabled={disabled}
+        aria-pressed={id === value} onClick={() => { close(); pick(id); }}>
+        {text}{hint && <small>{hint}</small>}
+      </button>)}
+    </div>}
+  </div>;
+}
+
+const passes = ["없음", "무료", "EXP", "프리미엄"];
+const epicNames = ["무료", "1단계", "2단계"];
 export function Character() {
   const context = usePlanner();
-  const { s, edit } = context;
+  const { s, edit, units } = context;
+  const [direct, setDirect] = useState(false);
+  const max = 48 - 2 * s.snowHours;
+  const hunt = (n, group) => edit({ hunt: n, lastHunt: n || s.lastHunt }, group);
+  const stage = s.epic ? s.stage : -1;
+  const price = n => mp(epicReward(s.level, n, units.rates.epic).maplePoints);
   // 한 번 이어 적는 동안은 적기 전 상태에서 셈한다.
   const typed = useRef(null);
   function setLevel(level, group) {
@@ -110,10 +159,6 @@ export function Character() {
     return levels.filter(lv => lv === s.goal || (ahead.includes(lv) && (!far || lv <= far))).map(lv => [lv, goalName(lv)]);
   }
   return <section className="panel card character" aria-label="내 캐릭터">
-    <div className="cardHead"><h2>내 캐릭터</h2>
-      <Open id="start" data-id="start" aria-label={"계산 시작일 " + koDate(s.date) + " " + s.time}>
-        <Icon name="cal" size={15} />{koDate(s.date)} {weekDay(s.date)}부터<Icon name="down" size={13} />
-      </Open></div>
     <div className="entries">
       <NumberBox field="level" label="현재 레벨" value={s.level} min={260} max={299}
         options={() => levels.filter(lv => lv < 300 && usualLevel(lv)).map(lv => [lv, lv])}
@@ -122,10 +167,32 @@ export function Character() {
       <NumberBox field="goal" label="목표 레벨" value={s.goal} min={s.level} max={300}
         options={goals}
         onSet={(goal, group) => edit({ goal, autoGoal: false }, group)} />
+      <QuickChoice label="패스" value={s.pass} display={passes[s.pass]} options={passes.map((p, i) => [i, p])}
+        pick={pass => { if (pass !== s.pass) edit({ pass, lastPass: pass || s.lastPass, paidOn: s.date }); }} />
+      <QuickChoice label="하루 사냥" value={s.hunt} display={s.hunt ? s.hunt === 1 ? "30분" : s.hunt / 2 + "시간" : "없음"}
+        options={[[0, "없음"], ...[1, 2, 4, 6].map(n => [n, quantity("hunt", n), null, n > max]), ["direct", "직접 입력"]]}
+        pick={n => { setDirect(n === "direct"); if (n !== "direct") hunt(n); }} />
+      <QuickChoice label="에픽 던전" value={stage} display={epicNames[stage] ?? "안 함"}
+        options={[[1, "1단계 (5배)", price(1)], [2, "2단계 (9배)", price(2)], [0, "무료"], [-1, "안 함"]]}
+        pick={n => edit(n < 0 ? { epic: false } : { epic: true, stage: n })} />
     </div>
-    <div className="burnLine"><span><Icon name="fire" size={16} />버닝 BEYOND MAX
-      {s.burning && s.level <= 282 && <small>한 번에 2레벨씩</small>}{s.burning && s.level === 283 && <small>기존 지정</small>}</span>
-      <Toggle label="버닝 BEYOND MAX" active={s.burning} onClick={() => edit({ burning: !s.burning })} /></div>
+    {direct && <div className="directHours">
+      <NumberBox field="quickHours" label="하루 사냥 시간 (0.5시간 단위)" value={s.hunt / 2} min={0} max={max / 2}
+        suffix="시간" onSet={(n, group) => hunt(n * 2, group)} />
+      <button type="button" className="chip" onClick={() => setDirect(false)}>닫기</button>
+    </div>}
+    <div className="quickTools">
+      <Open id="start" data-id="start" aria-label={"계산 시작일 " + koDate(s.date) + " " + s.time}>
+        <Icon name="cal" size={15} />{md(s.date)} {weekDay(s.date)}부터
+      </Open>
+      <button className="quickBurn" type="button" role="switch" aria-label="버닝 BEYOND MAX" aria-checked={s.burning}
+        onClick={() => edit({ burning: !s.burning })}><Icon name="fire" size={16} />버닝 {s.burning ? "켬" : "끔"}</button>
+      <Open id="today">오늘 이미 한 일<Icon name="right" size={13} /></Open>
+      {stage > 0 && <div className="weeklyPrice" role="group" aria-label={"에픽 던전 " + epicNames[stage] + " · 현재 레벨 기준 주 " + price(stage)}>
+        에픽 던전 {epicNames[stage]} · 주 {price(stage)}
+        <button type="button" className="text" onClick={() => edit({ epic: true, stage: 0 })}>무료로</button>
+      </div>}
+    </div>
   </section>;
 }
 
@@ -293,7 +360,7 @@ export function Habits() {
     </Habit>}
     <Passes />
     {row("grandis", "그란디스 일퀘", "매일", "grandis", s.daily, { daily: !s.daily })}
-    {row("epicDungeon", "에픽 던전", "주 1회" + (s.stage ? " · 총 " + (s.stage * 4 + 1) + "배" : ""), "epicDungeon", s.epic, { epic: !s.epic })}
+    {row("epicDungeon", "에픽 던전", "주 1회 · " + epicNames[s.stage], "epicDungeon", s.epic, { epic: !s.epic })}
     {s.date <= WINTER_END && row("whiteArcus", "출석 보상", "받은 횟수 " + s.attended + "회", "whiteArcus", s.attend, { attend: !s.attend })}
     <Done />
   </section>;
@@ -324,10 +391,11 @@ function DecemberTime({ early, data }) {
   const { s } = usePlanner();
   const left = data && !data.reached ? levelUps(data.level, s.burning) : 0;
   return <Open id="dec" className="decTime">
-    <small>{early ? "12/31 새벽 2시 전 · 크림슨" : "12/31 밤 · 검은 마법사"}</small>
+    <small>{early ? "새벽 2시 전 · 크림슨" : "밤 · 검은 마법사"}</small>
     <b data-result={early ? "early" : "night"}>{data ? point(data) : "마감 지남"}</b>
     {data && <em className={data.reached ? "yes" : ""}>{data.reached ? "280 달성" :
       left > 1 ? "280까지 레벨업 " + left + "번" : "280까지 " + (data.missingPercent < .01 ? "0.01% 미만" : pct(data.missingPercent))}</em>}
+    {!early && data && s.pass >= 2 && <small>패스 {data.passLevel}단계 기준</small>}
   </Open>;
 }
 
@@ -354,36 +422,44 @@ function Why() {
   </section>;
 }
 
+export function December() {
+  const { plan: { dec31 }, s } = usePlanner();
+  if (!dec31) return null;
+  const ready = s.use.supply && s.firstSupply;
+  const weekly = s.use.supply && s.supply;
+  const label = weekly ? (ready ? fmt(ready) + "장 + " : "") + "주 " + fmt(weekly) + "장" :
+    ready ? "쌓인 " + fmt(ready) + "장" : "보상 넣기";
+  return <div id="december" className={s.date === dec31.date ? "inWeek" : ""}>
+    <div className="decHeading">
+      <h3>12월 31일 (목) <span>· 3주차 시작</span></h3>
+      <Open id="supply" className="text supplyLink">서플라이 {label} ›</Open>
+    </div>
+    <DecemberTime early data={dec31.before02} /><DecemberTime data={dec31.byMidnight} />
+  </div>;
+}
+
 export function Outcome() {
   const context = usePlanner();
   const { s, plan, change, why, setWhy } = context;
-  const { target, seasonEnd, dec31 } = plan;
-  const hit = target.days > 0, done = target.days === 0;
-  // 출발점과 목표를 맞춘 뒤 실제 계산에 쓰인 일과·보상 설정을 비교한다.
-  const base = toEngine({ ...initialInput(s.date), time: s.time, level: s.level, exp: s.exp, goal: s.goal });
-  const usual = JSON.stringify(context.input) === JSON.stringify(base);
-  const nextLevel = s.goal === 280 ? 285 : 280;
-  const next = s.level < nextLevel ? firstArrival(context, nextLevel) : null;
+  const { target, seasonEnd } = plan;
+  const alt = s.goal === 280 ? 285 : 280;
+  const next = s.level < alt ? firstArrival(context, alt) : null;
   return <>
-    <section className="outcome" aria-label="예상 결과" id="hero">
-      {/* 시안의 고정 SVG만 삽입한다. 입력과 저장 문자열은 항상 React 텍스트 노드로 표시한다. */}
+    <section className="outcome resultStrip" aria-label="예상 결과" id="hero">
       <div aria-hidden="true" className="scene" dangerouslySetInnerHTML={{ __html: scenery }} />
-      <div className="outcomeHead"><b>{done ? "Lv." + s.goal : hit ? "Lv." + s.goal + " 예상 도달일" : "3월 17일 예상 레벨"}</b>
-        <span className="pill">{done ? "완료" : hit ? target.days === 1 ? "오늘" : target.days + "일째" : "Lv." + s.goal + " 미달"}</span>
-        {!s.burning ? <small className="noBurning">버닝 없이</small> : usual && <small>기본 일과 기준</small>}</div>
-      <div className="outcomeDate" data-result="arrival">
-        {hit ? <>{koDate(target.date)}<i>{weekDay(target.date)}</i></> : done ? "이미 달성" : point(seasonEnd)}</div>
-      <div className="outcomeMore">
-        <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? "접기" : hit || done ? "왜 이 날인가요?" : "얼마나 부족한가요?"}<Icon name="down" size={13} /></button>
-        {change && <span className="changed" role="status">{change}</span>}</div>
-      {dec31 && <div className="december" id="december"><DecemberTime early data={dec31.before02} /><DecemberTime data={dec31.byMidnight} /></div>}
-      <div className="outcomeFoot">
-        {next?.date && <Open id="result" className=""><small>{nextLevel} 도달일</small><b data-result="alternate">{md(next.date)}</b></Open>}
-        {(hit || done) && <Open id="result" className=""><small>시즌 마감 3/17</small><b data-result="season">{point(seasonEnd)}</b></Open>}
-        <Go tab={3} className=""><small>{s.pass >= 2 ? "비용 · 캐시 별도" : "드는 비용"}</small><b data-result="cost">{mp(cost(plan))}</b></Go>
-      </div>
+      <button type="button" className="stripButton" aria-expanded={why} onClick={() => setWhy(!why)}>
+        <span><small><span className="wideDate">Lv.</span>{s.goal} 도달{target.days > 0 && " · " + target.days + "일째"}</small>
+          <b className="outcomeDate" data-result="arrival">{target.days > 0 ? <>
+            <span className="wideDate">{koDate(target.date)}</span><span className="shortDate">{md(target.date)}</span> {weekDay(target.date)}
+          </> : arrivalText(target)}</b></span>
+        <span><small>3/17 마감</small><b data-result="season">{point(seasonEnd)}</b></span>
+        <span><small>{target.date ? "목표까지" : "마감까지"} 메포{s.pass >= 2 && <span className="wideDate"> · 캐시 별도</span>}</small>
+          <b data-result="cost">{fmt(cost(plan))}</b></span>
+        <Icon name="down" size={16} />
+      </button>
+      {(change || !s.burning) && <div className="resultNote" role="status">{!s.burning && <span>버닝 없이</span>}{change}</div>}
     </section>
-    {why && <Why />}
+    {why && <><Why />{next?.date && <Open id="result" className="text">{alt} 도달일 · {md(next.date)}</Open>}</>}
   </>;
 }
 
@@ -404,7 +480,7 @@ export function Faster() {
   return <section className="panel card" id="faster" aria-label="더 빨리 찍으려면">
     <div className="cardHead"><h2>더 빨리 찍으려면</h2><Go tab={3}>비용 비교<Icon name="right" size={13} /></Go></div>
     {rows.map(r => <div className="fasterRow" key={r.label}>
-      <span><b>{r.label}</b><small>{r.extra > 0 ? "+" + mp(r.extra) : "추가 비용 없음"}</small></span>
+      <span><b>{r.label}</b><small>{r.extra ? (r.extra < 0 ? "−" : "+") + mp(Math.abs(r.extra)) : "추가 비용 없음"}</small></span>
       <span><b className="purple">{r.target.date ? md(r.target.date) + " " + weekDay(r.target.date) : point(r.seasonEnd)}</b>
         <small>{!r.target.date ? "3/17 예상" : plan.target.date ? plan.target.days - r.target.days + "일 빨라짐" : "목표 달성"}</small></span>
       <button type="button" className="chip" aria-label={r.label + " 적용"} onClick={() => edit(r.patch)}>적용</button>

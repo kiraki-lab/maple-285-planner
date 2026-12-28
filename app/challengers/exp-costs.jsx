@@ -13,14 +13,14 @@ const freeMP = {
 };
 const choices = [
   ["무료 두 판", {}], ["월~토 2판 · 일 7판", { sunday: 7 }], ["매일 7판", { park: 7, sunday: 7 }],
-  ["에픽 총 5배", { stage: 1 }], ["에픽 총 9배", { stage: 2 }],
+  ["에픽 1단계 (5배)", { stage: 1 }], ["에픽 2단계 (9배)", { stage: 2 }],
   ...[1, 6, 12].map(sauna => ["사우나 주 " + sauna + "시간", { sauna }]),
 ];
 function summary(row, s) {
   const p = row.patch;
   return (row.freeOnly ? "유료 구매 없이 · " : "") +
     (s.parkOn ? "월~토 " + p.park + "판 · 일 " + p.sunday + "판" : "몬파 제외") +
-    " · 에픽 " + (!s.epic ? "제외" : ["기본", "총 5배", "총 9배"][p.stage]) +
+    " · 에픽 " + (!s.epic ? "제외" : ["무료", "1단계", "2단계"][p.stage]) +
     " · 사우나 " + (p.sauna ? "주 " + p.sauna + "시간" : "구매 없음");
 }
 

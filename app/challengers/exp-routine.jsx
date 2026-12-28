@@ -70,7 +70,7 @@ export function sourceRows({ s, plan, days, units }) {
     amounts.park * (runs || 1), runs ? (today.park?.sunday ? "일요일 " : "오늘 ") + runs + "판" : "1판", "판수 변경");
   add("extremePark", s.parkOn && plan.weeks.some(w => w.quantities.extremePark), s.weeklyPct ? "내 기록 반영" : "주 5판을 채우면",
     amounts.extremePark, "주 1회", s.questDone ? "이번 주 받음" : "자동 수령");
-  add("epicDungeon", s.epic, epic.name + " · 주 1회", epic.raw, "1회", ["무료", "총 5배", "총 9배"][s.stage]);
+  add("epicDungeon", s.epic, epic.name + " · 주 1회", epic.raw, "1회", ["무료", "1단계", "2단계"][s.stage]);
   add("grandis", s.daily, s.dailyPct ? "내 기록 반영" : "열린 지역 합계", amounts.grandis, "하루", "하루 1번");
   if (s.date <= DVA_HUNT_END) {
     const { dvaMech = 0, dvaBomb = 0 } = today.quantities;

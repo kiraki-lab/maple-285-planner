@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
@@ -13,7 +13,8 @@ import { calculate, firstArrival, historySpeed, minimumHunt, parkPaths, point, r
 
 const oldKey = "maple-challengers-s5-v1";
 const today = { date: "2026-12-27", time: "00:00" };
-const screen = initialInput();
+// 기존 무료 일과에 대한 독립 계산과 회귀 기준은 신규 방문 기본값과 분리한다.
+const screen = { ...initialInput(), stage: 0 };
 // 저금통과 선데이 메이플을 뺀 조건. 엔진만 부른 계산과 나란히 견줄 때 쓴다.
 const without = { pigDaily: 0, special: [], specialAuto: false };
 const plain = { ...screen, ...without };
@@ -22,7 +23,7 @@ const direct = (s, options, patch = {}) => planExp(seasonInput({
   targetLevel: s.goal, routine: { daily: { grandis: true } }, ...patch,
 }), options);
 
-let vite, page, context, panels, details, settings, home;
+let vite, page, context, panels, details, settings, home, WeekPlan;
 before(async () => {
   const root = new URL("../", import.meta.url);
   vite = await createServer({
@@ -41,6 +42,7 @@ before(async () => {
   details = await load("exp-details.jsx");
   settings = await load("exp-dialog.jsx");
   home = await load("exp-home.jsx");
+  WeekPlan = (await load("exp-weeks.jsx")).WeekPlan;
 });
 after(async () => { await vite?.close(); });
 
@@ -48,17 +50,27 @@ const render = (value, Component, props = {}) => renderToStaticMarkup(
   createElement(context.Provider, { value }, createElement(Component, props)));
 const forbidden = /익몬|익스트림 몬스터파크|목표 티어|티어 보기|출처|가정 목록|확인 날짜|주간 보스 경험치|undefined|NaN|Infinity|invalidExp|status\./;
 
-test("실제 경로의 첫 화면은 합의한 네 탭과 274 40%, 1/19·24일, 12/31 두 시각을 표시한다", () => {
+const weeklyView = value => render(value, WeekPlan, { december: createElement(home.December) });
+
+test("실제 경로의 첫 화면은 네 탭과 274 40%, 에픽 1단계 1/13·18일, 12/31 두 시각을 표시한다", () => {
   const html = renderToStaticMarkup(createElement(page.default));
   assert.deepEqual([...html.matchAll(/role="tab"[^>]*>(.*?)<\/button>/gs)].map(m => m[1].replace(/<[^>]+>/g, "")),
     ["내 일과", "보상 쓰는 때", "주차별 레벨", "비용 비교"]);
-  for (const label of ["챌린저스 월드", "경험치 계산기", "Lv.280 예상 도달일", "1월 19일", "24일째", "Lv.282 48.58%",
-    "기본 일과 기준", "12/31 새벽 2시 전 · 크림슨", "12/31 밤 · 검은 마법사", "280까지 레벨업 2번", "선데이 메이플 몬파 4배",
+  for (const label of ["챌린저스 월드", "경험치 계산기", "1월 13일", "18일째", "Lv.285 34.38%",
+    "에픽 던전 1단계", "주차별 계획표", "새벽 2시 전 · 크림슨", "밤 · 검은 마법사", "280까지 레벨업 2번", "선데이 메이플 몬파 4배",
     "골드리치의 저금통", "출석 보상", "그란디스 일퀘", "몬스터파크 주간 퀘스트"]) assert.ok(html.includes(label), label);
+  assert.match(html, /id="level".*id="hero".*id="planTitle".*<details class="planSettings">.*role="tablist"/s);
+  assert.doesNotMatch(html, /기본 일과 기준/);
+  for (const key of ["arrival", "season", "cost", "early", "night"]) assert.ok(html.includes('data-result="' + key + '"'));
   for (const [id, value] of [["level", 274], ["exp", 40], ["goal", 280], ["bag\\.blueberry", 0], ["bag\\.adv", 0]]) {
     assert.match(html, new RegExp('id="' + id + '"[^>]*value="' + value + '"'));
   }
-  assert.equal(html.match(/Lv\.276 26\.97%/g)?.length, 2);
+  assert.equal(html.match(/Lv\.276 69\.79%/g)?.length, 2);
+  const free = calculate(screen);
+  assert.equal(free.plan.target.date, "2027-01-19");
+  assert.equal(free.plan.target.days, 24);
+  assert.equal(point(free.plan.seasonEnd), "Lv.282 48.58%");
+  assert.equal(weeklyView(free).match(/Lv\.276 26\.97%/g)?.length, 2);
   assert.match(html, /aria-pressed="true"[^>]*>3개</);
   assert.doesNotMatch(html, forbidden);
   assert.doesNotMatch(html, /주간 퀘스트 제외 시|하루 필요한 사냥 시간/);
@@ -140,7 +152,7 @@ test("한국 시각의 자정과 새벽 2시, 직접 고른 시작일을 구별�
   for (const [date, time] of [["2026-12-30", "00:00"], ["2026-12-31", "01:00"], ["2026-12-31", "02:00"],
     ["2026-12-31", "03:00"], ["2027-01-05", "00:00"], ["2027-03-17", "00:00"]]) {
     const s = changeStart(plain, date, time), value = calculate(s);
-    const html = render(value, home.Outcome);
+    const html = weeklyView(value);
     const expected = direct(s);
     assert.deepEqual(value.plan.target, expected.target);
     assert.deepEqual(value.plan.seasonEnd, expected.seasonEnd);
@@ -159,7 +171,7 @@ test("한국 시각의 자정과 새벽 2시, 직접 고른 시작일을 구별�
 test("패스 제외를 포함한 주차 × 5, 목요일 새 지급과 이미 받은 15단계를 구별한다", () => {
   for (let i = 0; i < 91; i += 7) {
     const date = addDays("2026-12-17", i);
-    const s = { ...initialInput(date), ...without };
+    const s = { ...initialInput(date), ...without, stage: 0 };
     const { plan, days } = calculate(s);
     assert.equal(passLevel(date), Math.min(30, weekOf(date) * 5));
     assert.equal(days[0].passLevel, passLevel(date));
@@ -414,7 +426,7 @@ test("네 탭의 계산 결과와 설정 창에는 화면용 이름만 표시된
   assert.match(html[0], /하나씩 빼면.*끄면.*4일 늦음/s);
   assert.match(html[1], /보유분만 전부 쓰면.*패스 30단계 보상표.*출석 보상 40회/s);
   assert.match(html[2], /날짜별 경험치.*골드리치의 저금통 · 23:59 획득 마감.*02시 전 사용/s);
-  assert.match(html[3], /1주 당기기.*월~토 2판 · 일 7판.*에픽 총 9배.*상품별 효율.*도핑 가격 비교/s);
+  assert.match(html[3], /1주 당기기.*월~토 2판 · 일 7판.*에픽 2단계 \(9배\).*상품별 효율.*도핑 가격 비교/s);
   for (const view of html) assert.doesNotMatch(view, forbidden);
   for (const id of ["start", "today", "hunt", "park", "pass", "item:piggyBank", "winter", "item:adv", "speed"]) {
     assert.doesNotMatch(render(value, settings.Settings, { id }), forbidden);
@@ -456,10 +468,10 @@ test("고른 일과가 그대로 첫 화면에 보이고 이미 이룬 목표와
   assert.match(view({ parkOn: false }).habits, /aria-pressed="true"[^>]*>없음/);
   assert.doesNotMatch(view({ parkOn: false }).habits, /선데이 메이플/);
   assert.match(view({ level: 281 }).html, /이미 달성/);
-  assert.match(view({ goal: 295, autoGoal: false }).html, /3월 17일 예상 레벨.*Lv\.295 미달/s);
+  assert.match(view({ goal: 295, autoGoal: false }).html, /295 도달.*시즌 내 미달.*3\/17 마감/s);
   assert.doesNotMatch(render(calculate(changeStart(screen, "2027-01-22", "00:00")), home.Habits), /저금통/);
   // 버닝이 있으면 276에서 두 번, 없으면 네 번 올려야 한다.
-  assert.match(view({ level: 276, exp: 0, hunt: 0, parkOn: false, daily: false, epic: false, attend: false, pass: 0, pigDaily: 0, dva: false }).html, /280까지 레벨업 2번/);
+  assert.match(weeklyView(view({ level: 276, exp: 0, hunt: 0, parkOn: false, daily: false, epic: false, attend: false, pass: 0, pigDaily: 0, dva: false }).value), /280까지 레벨업 2번/);
 });
 
 test("더 빨리 찍는 방법에는 실제로 당겨지는 것만 나오고 적용하면 적힌 날짜와 같다", () => {
@@ -524,7 +536,7 @@ test("목표가 285면 280 도달일을 함께 보이고, 유료 줄은 줄마�
   const s = { ...screen, goal: 285, autoGoal: false };
   const value = calculate(s);
   assert.equal(value.plan.target.date, null);
-  assert.match(render(value, home.Outcome), /280 도달일.*1\/19/s);
+  assert.match(render({ ...value, why: true }, home.Outcome), /280 도달일.*1\/19/s);
   assert.doesNotMatch(render(value, home.Faster), /몬파 월~토 2판 · 일 7판/);
   const habits = render(calculate({ ...screen, pass: 3, claimExp: 10 }), home.Habits);
   assert.match(habits, /EXP 보상.*aria-pressed="true"[^>]*>10단계까지 받음.*프리미엄 보상.*aria-pressed="true"[^>]*>아직 안 받음/s);
@@ -540,11 +552,11 @@ test("저금통을 껐다 켜면 고른 개수로 돌아오고, 목요일에 일
   assert.equal(changeStart({ ...thursday, claimExp: 15 }, "2027-01-01", "00:00", true).claimExp, 15);
 });
 
-test("유료 에픽이나 직접 고른 일과를 기본 일과로 표시하지 않는다", () => {
+test("기본 일과 기준 문구는 기본값과 직접 고른 일과 모두에서 제외한다", () => {
   const fresh = { ...initialInput("2027-01-07"), level: 276, exp: 10, expSet: true, goal: 285, autoGoal: false };
   const view = patch => render(calculate({ ...fresh, ...patch }), home.Outcome);
-  assert.match(view({}), /기본 일과 기준/);
-  for (const patch of [{ stage: 1 }, { dva: false }, { sauna: 1 }, { special: [], specialAuto: false }]) {
+  assert.doesNotMatch(view({}), /기본 일과 기준/);
+  for (const patch of [{ stage: 0 }, { stage: 1 }, { dva: false }, { sauna: 1 }, { special: [], specialAuto: false }]) {
     assert.doesNotMatch(view(patch), /기본 일과 기준/);
   }
 });
@@ -567,4 +579,207 @@ test("저금통을 보충하는 방법과 다른 교환권 개수를 안내하�
   for (const mode of ["entry", "owned"]) assert.ok(!view(mode).includes("교환권 하루"));
   assert.ok(view("owned").includes("보유분만"));
   assert.ok(view("exchange").includes("교환권 하루 3장"));
+});
+
+test("첫 방문만 에픽 1단계이고 기존 단계와 끄기, 구판, 손상된 단계는 임의로 유료로 바꾸지 않는다", () => {
+  const load = (current, legacy) => readInput({
+    getItem: key => (key === STORAGE_KEY ? current : legacy) ?? null,
+  }, today);
+  assert.equal(initialInput().stage, 1);
+  assert.deepEqual(load(), initialInput(today.date));
+  for (const stage of [0, 1, 2]) {
+    for (const epic of [true, false]) {
+      const s = load(JSON.stringify({ stage, epic, epicDone: true }));
+      assert.deepEqual([s.stage, s.epic, s.epicDone], [stage, epic, true]);
+      assert.equal(changeStart(s, "2026-12-31", "00:00", true).stage, stage);
+    }
+  }
+  for (const data of ['{"level":278}', '{"stage":4}', '{"stage":"1"}', '{}', '{']) assert.equal(load(data).stage, 0);
+  const legacy = load(null, JSON.stringify({ character: { level: 276 }, expPlan: { weekly: { epicDungeon: true } } }));
+  assert.deepEqual([legacy.level, legacy.epic, legacy.stage], [276, true, 0]);
+});
+
+test("무료로 단추의 한 번 변경을 저장하고 다시 열어도 무료 에픽과 이번 주 완료 상태를 지킨다", () => {
+  const map = new Map();
+  const storage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
+  const before = { ...readInput(storage, today), epicDone: true };
+  assert.match(render(calculate(before), home.Character), /에픽 던전 1단계 · 주 10,000 메포.*>무료로<\/button>/s);
+  writeInput(storage, editInput(before, { epic: true, stage: 0 }));
+  const next = readInput(storage, today);
+  assert.deepEqual([next.epic, next.stage, next.epicDone], [true, 0, true]);
+  assert.equal(tryPlan(next).maplePoints.bySource.epicDungeon, 0);
+  assert.doesNotMatch(render(calculate(next), home.Character), />무료로<\/button>/);
+});
+
+test("시즌 주차와 소요 주수가 달라도 목표 달성일은 날짜가 속한 한 줄에만 표시한다", () => {
+  const s = initialInput("2026-12-28");
+  const value = calculate(s);
+  assert.equal(value.plan.target.weeks, 3);
+  assert.equal(value.plan.target.date, "2027-01-14");
+  const html = weeklyView(value);
+  const rows = [...html.matchAll(/<tbody data-week="(\d+)"[^>]*>(.*?)<\/tbody>/gs)];
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows.filter(m => m[2].includes("1/14 280 달성")).map(m => m[1]), ["5"]);
+  assert.match(rows[0][2], /1회<small>1단계<\/small>/);
+  assert.match(rows[0][2], /1시간 30분/);
+  assert.match(rows[2][2], /상급 EXP 교환권 2,000장/);
+  assert.deepEqual(rows.filter(m => m[2].includes("종료")).map(m => m[1]), ["6"]);
+  assert.equal(value.plan.maplePoints.toTarget, 30000);
+  assert.equal(value.plan.weeks.reduce((n, w) => n + w.maplePoints, 0), 142500);
+  const done = weeklyView(calculate({ ...s, epicDone: true, questDone: true })).split("</tbody>")[0];
+  assert.equal(done.match(/>완료</g)?.length, 2);
+});
+
+test("12월 31일 띠는 전날 이번 주 다음에, 당일 이번 주 안에 표시하고 1월 1일에 숨긴다", () => {
+  const view = date => weeklyView(calculate(initialInput(date)));
+  const before = view("2026-12-30"), day = view("2026-12-31");
+  for (const html of [before, day]) {
+    assert.equal(html.match(/id="december"/g)?.length, 1);
+    assert.match(html, /12월 31일 \(목\).*3주차 시작.*data-result="early".*data-result="night"/s);
+  }
+  assert.match(before, /data-week="2".*id="december".*data-week="3"/s);
+  assert.match(day, /data-week="3".*id="december" class="inWeek"/s);
+  assert.doesNotMatch(view("2027-01-01"), /id="december"|data-result="early"|data-result="night"/);
+});
+
+test("서플라이 적립분과 주간분, 꺼진 상태에 따라 단추와 12월 31일 두 시각이 같이 바뀐다", () => {
+  const s = initialInput("2026-12-28");
+  const view = patch => {
+    const value = calculate({ ...s, ...patch });
+    const html = render(value, home.December);
+    const levels = ["before02", "byMidnight"].map(key => point(value.plan.dec31[key]));
+    for (const [i, k] of ["early", "night"].entries()) assert.ok(html.includes('data-result="' + k + '">' + levels[i] + '</b>'));
+    return { html, levels };
+  };
+  const base = view({});
+  assert.match(base.html, /서플라이 보상 넣기 ›/);
+  for (const [firstSupply, supply, label] of [[300, 0, "쌓인 300장"], [0, 1800, "주 1,800장"], [300, 1800, "300장 + 주 1,800장"]]) {
+    const next = view({ firstSupply, supply });
+    assert.ok(next.html.includes("서플라이 " + label + " ›"));
+    next.levels.forEach((lv, i) => assert.notEqual(lv, base.levels[i]));
+  }
+  const off = view({ firstSupply: 300, supply: 1800, use: { ...s.use, supply: false } });
+  assert.match(off.html, /서플라이 보상 넣기 ›/);
+  assert.deepEqual(off.levels, base.levels);
+});
+
+test("12/31 밤의 유료 패스 단계와 주간 미션 안내는 실제 진행도와 시작일을 반영한다", () => {
+  for (const date of ["2026-12-30", "2026-12-31"]) for (const pass of [0, 1, 2, 3]) for (const late of [false, true]) {
+    const value = calculate({ ...initialInput(date), time: "00:30", pass, late,
+      ...(late && { passLevel: 5, claimFree: 5, opened: 0 }) });
+    const strip = render(value, home.December);
+    const html = render(value, details.Details, { id: "dec" });
+    const level = value.plan.dec31.byMidnight.passLevel;
+    assert.equal(strip.includes("단계 기준"), pass >= 2);
+    if (pass >= 2) {
+      assert.ok(strip.split('data-result="night"')[1].includes("패스 " + level + "단계 기준"));
+      assert.doesNotMatch(strip.split('data-result="night"')[0], /단계 기준/);
+    }
+    assert.equal(html.includes("12/31에 주간 미션 5개를 모두 마친 것으로 계산합니다."), pass >= 2 && !late);
+    assert.equal(html.includes("실제 진행도 입력"), pass >= 2 && !late);
+    const label = date === "2026-12-31" ? "12/31 00:30에 278이라면 필요한 비율" : "12/30 밤 278에서 필요한 비율";
+    const count = pass && value.plan.dec31.before02WithoutNewPassLevels ? 3 : 2;
+    assert.equal(html.split(label).length - 1, count);
+    assert.equal(html.split("필요한 비율").length - 1, count);
+  }
+  const value = calculate({ ...initialInput("2026-12-30"), pass: 2 });
+  const expanded = /<details[^>]* open[^>]*><summary>늦게 시작했어요/;
+  assert.match(render(value, settings.Settings, { id: "passProgress" }), expanded);
+  assert.doesNotMatch(render(value, settings.Settings, { id: "pass" }), expanded);
+});
+
+test("12/31 새벽 반영분은 전주 에픽 완료와 당일 완료, 끈 일과를 구분해 0회도 표시한다", () => {
+  const view = (date, patch) => render(calculate({ ...initialInput(date), time: "00:00", ...patch }), details.Details, { id: "dec" });
+  const off = view("2026-12-30", { daily: false, epic: false });
+  assert.match(off, /몬스터파크 \d+판 · 사냥 .*일일 퀘스트 0회 · 에픽 던전 0회.*에픽 던전은 꺼 두었습니다/s);
+  assert.match(view("2026-12-31", { epicDone: true }), /에픽 던전 0회.*이번 주 에픽 던전은 이미 완료했습니다/s);
+  const reset = view("2026-12-30", { epicDone: true });
+  assert.match(reset, /일일 퀘스트 1회 · 에픽 던전 1회/);
+  assert.doesNotMatch(reset, /이번 주 에픽 던전은 이미 완료했습니다/);
+});
+
+test("서플라이는 시작일 잔량과 다음 목요일 주간분을 각각 한 번만 지급한다", t => {
+  for (const [date, label] of [["2026-12-23", "다음 목요일"], ["2026-12-24", "12/31"], ["2026-12-30", "12/31"],
+    ["2026-12-31", "1/7"], ["2027-01-01", "다음 목요일"]]) {
+    assert.ok(render(calculate(initialInput(date)), settings.Settings, { id: "supply" }).includes(label + "부터 매주 받을 장수"));
+  }
+  for (const date of ["2026-12-30", "2026-12-31"]) for (const [firstSupply, supply] of [[1800, 0], [0, 1800], [1800, 1800]]) {
+    const value = calculate({ ...initialInput(date), firstSupply, supply });
+    const actual = value.days.filter(d => d.date <= "2027-01-07").flatMap(d => d.grants
+      .filter(g => g.origin === "supply" && g.key === "adv").map(g => [d.date, g.count]));
+    const expected = [];
+    if (firstSupply) expected.push([date, firstSupply]);
+    if (supply && date === "2026-12-30") expected.push(["2026-12-31", supply]);
+    if (supply) expected.push(["2027-01-07", supply]);
+    t.diagnostic([date, firstSupply, supply, JSON.stringify(actual)].join(" / "));
+    assert.deepEqual(actual, expected);
+  }
+});
+
+test("에픽 던전의 보상 선택은 단계와 배율을, 내 일과의 선택값은 단계만 표시한다", () => {
+  for (const [stage, label] of ["무료", "1단계", "2단계"].entries()) {
+    const value = calculate({ ...initialInput("2026-12-28"), stage });
+    const dialog = render(value, settings.Settings, { id: "epicDungeon" });
+    assert.match(dialog, /기본 · 무료.*1단계 \(5배\).*2단계 \(9배\)/s);
+    const routine = render(value, panels[0]);
+    assert.ok(routine.includes(label));
+    assert.doesNotMatch(routine + dialog + render(value, panels[3]), /총 [59]배/);
+  }
+});
+
+// 정적 렌더에는 클릭·초점·재로드가 없다. 로컬 캡처 환경에서는 같은 Chrome과
+// pages 빌드를 연결해 실제 저장 경로까지 확인한다. 일반 CI에는 브라우저가 필요 없다.
+const { EXP_CHROME_HELPER, EXP_PREVIEW_PORT } = process.env;
+if (EXP_CHROME_HELPER || EXP_PREVIEW_PORT) test("390 브라우저에서 무료로 한 번 저장·재로드, 진행도와 서플라이 초점", async t => {
+  assert.ok(EXP_CHROME_HELPER);
+  assert.match(EXP_PREVIEW_PORT, /^\d+$/);
+  const { openChrome } = await import(pathToFileURL(EXP_CHROME_HELPER).href);
+  const browser = await openChrome();
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true,
+    hasTouch: true, locale: "ko-KR", timezoneId: "Asia/Seoul" });
+  p.setDefaultTimeout(10000);
+  await p.clock.setFixedTime(new Date("2026-12-28T12:00:00+09:00"));
+  await p.goto("http://127.0.0.1:" + EXP_PREVIEW_PORT + "/maple-285-planner/challengers/");
+  const ready = () => p.locator('.exp-screen[data-ready="true"]').waitFor();
+  const click = name => p.getByRole("button", { name, exact: true }).click();
+  const active = () => p.evaluate(() => document.activeElement.name);
+  const bounds = async label => {
+    await p.evaluate(() => document.fonts.ready.then(() => true));
+    const bottom = await p.locator("#december").evaluate(el => el.getBoundingClientRect().bottom + scrollY);
+    t.diagnostic(label + " #december " + bottom);
+    assert.ok(bottom > 0 && bottom <= 844);
+  };
+  await ready();
+  await bounds("무료");
+  await click("패스 무료");
+  await click("EXP");
+  await p.getByText("패스 15단계 기준", { exact: true }).waitFor();
+  await bounds("EXP");
+  await p.locator("#december .decTime").last().click();
+  await p.locator(".passProgress").click();
+  await p.locator('[name="late"]').waitFor();
+  assert.equal(await active(), "late");
+  assert.equal(await p.locator('[name="late"]').isChecked(), false);
+  await click("닫기");
+
+  await click("무료로");
+  const raw = await p.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
+  assert.equal(JSON.parse(raw).stage, 0);
+  assert.equal(readInput({ getItem: key => key === STORAGE_KEY ? raw : null }, { date: "2026-12-28", time: "00:00" }).stage, 0);
+  await p.reload();
+  await ready();
+  assert.equal(await p.locator('[id="quick-에픽 던전"]').innerText(), "무료");
+  t.diagnostic("무료로 1회 → localStorage.stage 0 → readInput 0 → 새로고침 무료");
+  for (const [date, field] of [["2026-12-30", "supply"], ["2026-12-31", "firstSupply"]]) {
+    await p.locator('[data-id="start"]').click();
+    await p.locator('[name="date"]').fill(date);
+    await p.locator('[name="time"]').fill("00:30");
+    await click("적용하기");
+    await p.locator(".supplyLink").click();
+    await p.locator('[name="supply"]').waitFor();
+    assert.equal(await active(), field);
+    t.diagnostic(date + " 최초 초점 " + field);
+    await click("닫기");
+  }
 });
