@@ -1,6 +1,6 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { PIGGY_BANK } from "../../lib/challengers-exp-sources.mjs";
-import { Go, Group, Header, Icon, Open, Pair, Tag, usePlanner } from "./exp-ui";
+import { Go, Group, Header, Icon, Open, Pair, Picture, Tag, usePlanner } from "./exp-ui";
 import { usualLevel } from "./exp-input.mjs";
 import { bySize, due, firstArrival, fmt, md, mp, names, parkPaths, pct, plus, point, quantity, raw, sum, weekDay } from "./exp-model.mjs";
 
@@ -131,6 +131,83 @@ function DayRow({ day, index }) {
     </span>
     <em>{plus(day.percentGained)}<small>{day.maplePoints ? mp(day.maplePoints) : "계산 보기"}</small></em>
   </Open>;
+}
+
+const planColumns = [
+  ["epicDungeon", "에픽 던전"], ["park", "몬스터파크"], ["extremePark", "주간 퀘스트"],
+  ["piggyBank", "저금통"], ["hunt", "사냥"], ["blueberry", "농장·교환권"],
+];
+const huntTime = n => [n >= 2 && Math.floor(n / 2) + "시간", n % 2 && "30분"].filter(Boolean).join(" ");
+const counts = (key, n) => key === "hunt" ? huntTime(n) : quantity(key, n);
+const dash = <span className="emptyCount">—</span>;
+
+function PlanWeek({ week: w, first, december, pigEnd }) {
+  const { s, days, plan: { target } } = usePlanner();
+  const [expanded, setExpanded] = useState(false);
+  const q = w.quantities;
+  const reached = target.days > 0 && w.start <= target.date && target.date <= w.end;
+  const showDecember = first && december;
+  function value(key) {
+    if (first && ((key === "epicDungeon" && s.epicDone) || (key === "extremePark" && s.questDone))) return "완료";
+    if (key === "piggyBank" && pigEnd) return <span className="ended">종료</span>;
+    if (key === "blueberry") return q.blueberry || q.adv ? <>
+      {q.blueberry > 0 && <span>농장 {quantity(key, q.blueberry)}</span>}
+      {q.adv > 0 && <span>상급 {quantity("adv", q.adv)}</span>}
+    </> : dash;
+    if (!q[key]) return dash;
+    return <>{counts(key, q[key])}{key === "epicDungeon" && <small>{s.stage ? s.stage + "단계" : "무료"}</small>}</>;
+  }
+  return <tbody data-week={w.week} className={first ? "currentWeek" : ""}>
+    <tr className={"planRow" + (first || expanded ? " detailed" : "")}>
+      <th scope="row">
+        <button type="button" className="weekToggle" aria-expanded={expanded}
+          aria-label={w.week + "주차 " + md(w.start) + "부터 " + md(w.end) + "까지 날짜별 경험치"}
+          onClick={() => setExpanded(!expanded)}>
+          <span>{w.week}주차{first && <strong>이번 주</strong>}<Icon name="down" size={14} /></span>
+          <small>{md(w.start)} ~ {md(w.end)}</small>
+        </button>
+      </th>
+      <td className="weekLevel"><b>{point(w.to)}</b>
+        {reached && <span className="goalMark">{md(target.date)} {s.goal} 달성</span>}</td>
+      <td className="compactTasks">
+        {["epicDungeon", "park", "piggyBank", "hunt", "blueberry", "adv"].map(key => q[key] > 0 &&
+          <span key={key} aria-label={names[key] + " " + counts(key, q[key])}>
+            <Picture source={key} size={16} />{counts(key, q[key])}
+            {key === "epicDungeon" && <small>{s.stage ? s.stage + "단계" : "무료"}</small>}</span>)}
+        {pigEnd && <span className="ended"><Picture source="piggyBank" size={16} />종료</span>}
+      </td>
+      {planColumns.map(([key, label]) => <td className={"planTask " + key} key={key}>
+        <span className="taskLabel"><Picture source={key} size={17} />{key === "extremePark" ? names[key] : label}</span>
+        <div>{value(key)}</div>
+      </td>)}
+      <td className="weekCost"><b>{fmt(w.maplePoints)}</b><span> 메포</span></td>
+    </tr>
+    {showDecember && <tr className="decRow"><td colSpan={9}>{december}</td></tr>}
+    {expanded && <tr className="dayList"><td colSpan={9}>
+      <div className="weekDays">{days.map((day, i) => day.week === w.week &&
+        <DayRow day={day} index={i + 1} key={day.date} />)}</div>
+    </td></tr>}
+  </tbody>;
+}
+
+export function WeekPlan({ december, onSettings }) {
+  const { plan: { weeks, dec31 } } = usePlanner();
+  const expiry = PIGGY_BANK.expiresAt.slice(0, 10);
+  const stopped = weeks.find(w => w.end >= expiry && !w.quantities.piggyBank);
+  return <section className="weeklyPlan" aria-labelledby="planTitle">
+    <div className="planHead"><h2 id="planTitle">주차별 계획표</h2>
+      <button type="button" className="text" onClick={onSettings}><Icon name="sliders" size={15} />세부 설정</button>
+    </div>
+    <div className="panel"><table aria-label="주차별 계획표">
+      <thead><tr><th scope="col">주차 · 날짜</th><th scope="col">주 끝 예상 레벨</th>
+        {planColumns.map(([key, label]) => <th scope="col" key={key} aria-label={key === "extremePark" ? names[key] : undefined}>
+          <span><Picture source={key} size={19} />{label}</span></th>)}
+        <th scope="col">메포</th>
+      </tr></thead>
+      {weeks.map((w, i) => <PlanWeek key={w.week} week={w} first={!i} pigEnd={w === stopped}
+        december={dec31 && december} />)}
+    </table></div>
+  </section>;
 }
 
 export function Weeks() {

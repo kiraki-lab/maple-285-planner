@@ -6,7 +6,7 @@ import {
 } from "../../lib/challengers-exp-sources.mjs";
 import { compareRewardTiming } from "../../lib/challengers-exp-plan.mjs";
 import {
-  changeStart, DRINKS, expiry, measuredRate, extraPct, fieldRange, isSunday, ITEMS, itemSource, maxAttendBuy,
+  changeStart, DECEMBER, DRINKS, expiry, measuredRate, extraPct, fieldRange, isSunday, ITEMS, itemSource, maxAttendBuy,
   maxClaim, maxPassBuy, passLevel, PASS_NAMES, priorPass, RATES, todayInput, validFieldNumber,
 } from "./exp-input.mjs";
 import {
@@ -177,11 +177,11 @@ function Epic() {
   const { s, units } = usePlanner();
   return <>
     <Check name="epic" label="매주 한 곳 완료" /><Check name="epicDone" label="이번 주에는 이미 받음" />
-    <div className="form"><Select name="stage" wide label="보상 선택" options={[[0, "기본 · 무료"], [1, "기본 + 4배"], [2, "기본 + 8배"]]} /></div>
+    <div className="form"><Select name="stage" wide label="보상 선택" options={[[0, "기본 · 무료"], [1, "1단계 (5배)"], [2, "2단계 (9배)"]]} /></div>
     <h3>현재 · {units.epic.name}</h3>
     {[0, 1, 2].map(stage => {
       const reward = epicReward(s.level, stage, units.rates.epic);
-      return <Pair key={stage} label={["기본", "총 5배", "총 9배"][stage]}>{pct(atLevel(s.level, reward.raw))} · {mp(reward.maplePoints)}</Pair>;
+      return <Pair key={stage} label={["무료", "1단계 (5배)", "2단계 (9배)"][stage]}>{pct(atLevel(s.level, reward.raw))} · {mp(reward.maplePoints)}</Pair>;
     })}
     <p className="helper gap8">목요일마다 한 번, 이번 주가 미완료이면 오늘 받습니다. 보상 선택 비용은 합계입니다.</p>
   </>;
@@ -221,7 +221,7 @@ function Attendance() {
   </>;
 }
 
-function Pass() {
+function Pass({ progress }) {
   const { s } = usePlanner();
   const claimFields = ["claimFree", "claimExp", "claimPremium"];
   const edited = e => { e.target.dataset.changed = "1"; };
@@ -255,7 +255,7 @@ function Pass() {
     <div className="form">{claimFields.map((key, i) => <Field key={key} name={key} label={PASS_NAMES[i + 1] + " 줄 수령"} onChange={edited} />)}</div>
     <p className="helper">처음 사는 줄은 0으로 둡니다. 이미 받은 물품 중 남은 수량만 「보상 쓰는 때」에 넣으세요.</p>
     <Check name="use.passBoosters" label="무료 줄 VIP 부스터 받기" />
-    <details className="block" open={s.late} onChange={adjust}>
+    <details className="block" open={s.late || progress} onChange={adjust}>
       <summary>늦게 시작했어요</summary>
       <Check name="late" label="실제 진행도로 계산">직접 입력한 단계에서 시작해 일과로 여는 단계만 더합니다.</Check>
       <div className="form">
@@ -381,8 +381,8 @@ function Speed() {
     <p className="helper">기록 사이에 큰 보상을 한 번 쓴 경우 평소 속도보다 빠르게 나올 수 있습니다.</p>
   </>;
 }
-function Contents({ id }) {
-  const { units } = usePlanner();
+function Contents({ id, progress }) {
+  const { units, s } = usePlanner();
   if (id.startsWith("item:")) return <ItemForm item={id.slice(5)} />;
   if (id.startsWith("hold:")) return <>
     <HoldSelect source={id.slice(5)} />
@@ -396,7 +396,7 @@ function Contents({ id }) {
     case "epicDungeon": return <Epic />;
     case "dvaHunt": return <Dva />;
     case "whiteArcus": return <Attendance />;
-    case "pass": return <Pass />;
+    case "pass": return <Pass progress={progress} />;
     case "winter": return <Winter />;
     case "decTime": return <Duration />;
     case "speed": return <Speed />;
@@ -408,7 +408,9 @@ function Contents({ id }) {
       <Note>현재 계산한 하루 합은 {raw(units.amounts.grandis)}입니다.</Note>
     </>;
     case "supply": return <>
-      <div className="form"><Field name="firstSupply" label="쌓여 있고 아직 안 받은 장수" /><Field name="supply" label="다음 목요일부터 매주 받을 장수" /></div>
+      <div className="form"><Field name="firstSupply" label="쌓여 있고 아직 안 받은 장수" />
+        <Field name="supply" label={s.date >= "2026-12-24" && s.date < DECEMBER ? "12/31부터 매주 받을 장수" :
+          s.date === DECEMBER ? "1/7부터 매주 받을 장수" : "다음 목요일부터 매주 받을 장수"} /></div>
       <p className="helper">상급 EXP 교환권의 장수입니다. 이미 가방에 옮긴 양은 빼세요.</p>
       <Note>이전 주에 적립한 수량이 목요일에 열립니다. 매주 6장 단위로 최대 7,200장까지 입력합니다.</Note>
     </>;
@@ -478,8 +480,12 @@ function problem(s, id) {
   return "";
 }
 
-export function Settings({ id }) {
+export function Settings({ id: requested }) {
   const { s, edit } = usePlanner();
+  const progress = requested === "passProgress";
+  const id = progress ? "pass" : requested;
+  const initialFocus = progress ? "late" : id === "supply" && s.date <= DECEMBER ?
+    (s.date === DECEMBER ? "firstSupply" : "supply") : undefined;
   const [error, setError] = useState("");
   function apply(form) {
     const bad = Array.from(form.elements).find(el =>
@@ -498,7 +504,7 @@ export function Settings({ id }) {
   }
   const title = id.startsWith("item:") ? names[id.slice(5)] : id.startsWith("hold:") ?
     names[id.slice(5)] + " 사용 시점" : titles[id] || names[id];
-  return <Modal title={title} onSubmit={apply} action={id === "speed" ? "기록 저장" : "적용하기"} error={error}>
-    <Contents id={id} />
+  return <Modal title={title} initialFocus={initialFocus} onSubmit={apply} action={id === "speed" ? "기록 저장" : "적용하기"} error={error}>
+    <Contents id={id} progress={progress} />
   </Modal>;
 }

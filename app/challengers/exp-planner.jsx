@@ -12,10 +12,10 @@ import {
 import { calculate } from "./exp-model.mjs";
 import { Icon, PlannerContext, tabs, usePlanner } from "./exp-ui";
 import { Details } from "./exp-details";
-import { Bag, changeText, Character, Faster, Habits, LiveBar, Outcome, stamp } from "./exp-home";
+import { Bag, changeText, Character, December, Faster, Habits, LiveBar, Outcome, stamp } from "./exp-home";
 import { Routine } from "./exp-routine";
 import { Rewards } from "./exp-rewards";
-import { Weeks } from "./exp-weeks";
+import { WeekPlan, Weeks } from "./exp-weeks";
 import { Costs } from "./exp-costs";
 import { Settings } from "./exp-dialog";
 
@@ -38,7 +38,7 @@ function Title({ undo, reset, canUndo, ended }) {
     </header>
     <div className="titlebar"><h1>챌린저스 월드 <span>경험치 계산기</span></h1><span className="season">시즌 5</span>
       <span className="tail">12월 17일 — 3월 17일 · {weekOf(s.date)}주차</span></div>
-    <p className="lead">{ended ? "시즌 5가 끝나 지난 일정만 계산할 수 있습니다." : "레벨과 하루 일과를 고르면 목표 레벨을 찍는 날이 바로 나옵니다."}</p>
+    {ended && <p className="lead">시즌 5가 끝나 지난 일정만 계산할 수 있습니다.</p>}
   </>;
 }
 
@@ -57,6 +57,7 @@ export default function ChallengersPlanner() {
   const latest = useRef(s);
   const stored = useRef({ raw: null });
   const tabsRef = useRef(null);
+  const settingsRef = useRef(null);
   const toggleBackupRef = useRef(null);
   const justLeft = useRef(false);
 
@@ -243,9 +244,22 @@ export default function ChallengersPlanner() {
         <Title undo={pressUndo} reset={reset} canUndo={history.length > 0} ended={ended} />
         <main>
           {notice && <p className="note sand" role="status">{notice}</p>}
-          <div className="board">
-            <div className="boardSide"><Outcome /><Bag /><Faster /></div>
-            <div className="boardMain"><Character /><Habits /></div>
+          <div className="planFirst">
+            <Character />
+            <Outcome />
+            <WeekPlan december={<December />} onSettings={() => {
+              const settings = settingsRef.current;
+              settings.open = true;
+              settings.querySelector("summary").focus({ preventScroll: true });
+              settings.scrollIntoView({ block: "start" });
+            }} />
+            <details className="planSettings" ref={settingsRef}>
+              <summary>세부 설정</summary>
+              <div className="board">
+                <div className="boardMain"><Habits /></div>
+                <div className="boardSide"><Bag /><Faster /></div>
+              </div>
+            </details>
           </div>
           <div className="tabbar" ref={tabsRef} role="tablist" aria-label="계산기 메뉴" onKeyDown={keyDown}>
             {tabs.map(([icon, title], i) => <button key={icon} id={"tab" + i} role="tab" aria-selected={tab === i}

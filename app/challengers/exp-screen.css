@@ -569,7 +569,6 @@ input{scroll-margin-top:76px}
 @media(max-width:920px){.exp-screen{
 .board{display:flex;flex-direction:column;align-items:stretch;gap:11px}
 .boardMain,.boardSide{display:contents}
-.outcome{order:1}.why{order:2}.character{order:3}.habits{order:4}#bag{order:5}#faster{order:6}
 }}
 @media(max-width:640px){.exp-screen{
 .lead{font-size:12.5px;margin:-3px 0 9px}
@@ -607,4 +606,189 @@ input{scroll-margin-top:76px}
 .choices button{font-size:12px}.outcomeDate{font-size:28px}.decTime b{font-size:14.5px}.outcome .decTime{padding-inline:8px}.decTime small{font-size:10.8px}
 .habitName .sprite{display:none}.entryBox input,.entryBox input:focus{font-size:16px;padding-left:8px}.fasterRow{gap:5px}
 .outcomeHead small:not(.noBurning){display:none}
+}}
+
+/* 입력과 주차별 계획표 */
+.exp-screen {
+.planFirst{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.topButtons :is(button,a),.quickTools button,.planHead button,.directHours button{min-height:36px}
+.topButtons a{display:inline-flex;align-items:center}
+.character{padding:16px 20px 8px}
+.character .entries{margin:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.character .entry:nth-child(3) .entryList{left:auto;right:0;grid-template-columns:repeat(2,1fr);width:224px}
+.quick .entryBox{width:100%;padding:0 12px;justify-content:space-between;font-size:17px;font-weight:760;color:var(--deep)}
+.character .quick .quickList{grid-template-columns:1fr;min-width:100%;width:max-content}
+.quickList button{padding:0 14px;justify-content:space-between;gap:18px}
+.quickList small{color:var(--muted);font-size:12px}
+.quickTools,.quickTools>div,.directHours,.planHead,.planSettings>summary{display:flex;align-items:center}
+.quickTools{gap:20px;margin-top:7px;flex-wrap:wrap}
+.quickTools button{font-size:13px;font-weight:690;gap:4px}
+.quickBurn[aria-checked=true]{color:var(--deep)}
+.quickBurn[aria-checked=true] svg{color:#e26013}
+.weeklyPrice{margin-left:auto;gap:6px;font-size:13px;color:#695775;font-weight:620}
+.weeklyPrice button{font-weight:800}
+.directHours{gap:12px;margin-top:10px;justify-content:flex-end;align-items:flex-end}
+.directHours .entry{max-width:200px}
+.directHours .chip{height:42px}
+.resultStrip.outcome{padding:0;border-radius:17px}
+.resultStrip .scene svg{width:55%;height:160%;top:-30%}
+.resultStrip .scene:after{background:linear-gradient(90deg,var(--hero) 40%,#19163070)}
+.stripButton{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr 22px;gap:0;text-align:left;color:white;padding:16px 24px}
+.stripButton:not(:disabled):hover{color:white;background:#ffffff09}
+.stripButton:focus-visible,.weekToggle:focus-visible{outline-offset:-4px}
+.stripButton>span{display:grid;gap:2px;padding:0 24px}
+.stripButton>span:first-child{padding-left:0}
+.stripButton>span+span{border-left:1px solid #ffffff38}
+.stripButton small{color:#ded8fc;font-size:13px;font-weight:650}
+.stripButton b,.stripButton .outcomeDate{font-size:22px;line-height:1.3;margin:0;font-weight:800;letter-spacing:-.035em}
+.stripButton .outcomeDate{color:#ffedb4}
+.stripButton[aria-expanded=true]>svg,.weekToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.stripButton .shortDate{display:none}
+.resultNote{display:flex;gap:12px;padding:0 24px 12px;color:#ffedb4;font-size:13px;font-weight:680}
+.planHead,.planSettings>summary{justify-content:space-between}
+.planHead{margin:4px 3px 10px}
+.planHead h2{font-size:22px}
+.planHead button{font-size:14px}
+.planSettings{scroll-margin-top:68px}
+.planSettings>summary{padding:14px 20px;background:var(--paper);border:1px solid var(--line);border-radius:15px;font-size:17px;font-weight:780}
+.planSettings[open]>summary{margin-bottom:12px}
+.planSettings .boardSide{position:static}
+.weeklyPlan table{font-size:14px}
+.weeklyPlan th,.weeklyPlan td{padding:0 7px;border:0;text-align:center;background:transparent}
+.weeklyPlan thead{background:#faf9f6}
+.weeklyPlan thead th{height:47px;font-size:13px;white-space:nowrap}
+.weeklyPlan thead span,.weekToggle span,.compactTasks span,.taskLabel{display:flex;align-items:center;justify-content:center;gap:5px}
+.weeklyPlan thead th:first-child,.planRow th{padding-left:20px;text-align:left}
+.weeklyPlan th:last-child,.planRow .weekCost{padding-right:20px;text-align:right}
+.weeklyPlan tbody,.dayList{border-top:1px solid var(--line)}
+.planRow{position:relative;height:65px;font-weight:650}
+.currentWeek .planRow{background:#f2efff}
+.planRow:hover,.planRow:focus-within{background:#ebe6ff}
+.weekToggle{width:100%;min-height:52px;flex-direction:column;align-items:flex-start;font-size:14px;font-weight:780;gap:1px}
+.weekToggle:after{content:"";position:absolute;inset:0}
+.weekToggle:active:not(:disabled){transform:none}
+.weekToggle svg{color:var(--muted)}
+.weekToggle strong,.goalMark{background:#6b4be3;color:#fff;font-size:12px;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.goalMark{display:block;width:fit-content;margin:1px auto 0;background:#def6ea;color:#116c58;font-weight:750}
+.planRow small{font-size:12px;color:var(--muted);font-weight:590;display:block}
+.weekLevel b{display:block;color:var(--deep);font-size:19px;font-weight:820;letter-spacing:-.04em}
+.weekCost{font-weight:750}
+.emptyCount{color:#b4b1c0}
+.ended{color:var(--muted);font-size:12px}
+.planTask.blueberry div span{display:block;font-size:12px}
+.weeklyPlan .decRow td,.weeklyPlan .dayList td{padding:0;text-align:left}
+.planTask .taskLabel,.compactTasks,.weekCost span{display:none}
+#december{display:grid;grid-template-columns:minmax(354px,1fr) 1.1fr 1.1fr;align-items:center;padding:12px 20px;gap:12px;background:#eae5ff;border-top:1px solid #dcd5fa}
+#december.inWeek{background:#f2efff}
+#december .supplyLink{min-height:36px;font-size:13px;line-height:1.4;text-align:left}
+.passProgress{min-height:36px}
+#december .decTime{align-self:stretch;align-content:center}
+#december .decHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#december h3{font-size:18px;color:#32245e}
+#december h3 span{color:#685693;font-size:14px}
+#december .decTime{display:grid;text-align:left;justify-content:stretch;grid-template-columns:1fr auto;gap:2px;background:var(--paper);padding:10px 16px;border-radius:12px;box-shadow:0 1px 3px #3923840c}
+#december small{color:#59448e;font-size:13px;grid-column:1/-1}
+#december b{color:#221b41;font-size:21px;line-height:1.4}
+#december em{color:#994418;font-size:13px}
+#december em.yes{color:var(--mint)}
+#december button:hover{box-shadow:inset 0 0 0 1px #a28ce8}
+}
+@media(max-width:1199px){.exp-screen{
+.character .entries{grid-template-columns:1fr 1.08fr 1fr}
+.weeklyPlan thead th{font-size:12px}
+.weeklyPlan th,.weeklyPlan td{padding-inline:4px}
+.weekLevel b{font-size:16px}
+.weeklyPlan thead span{flex-direction:column;gap:2px}
+.weeklyPlan thead th{height:56px}
+#december .decTime{grid-template-columns:1fr}
+}}
+@media(max-width:960px){.exp-screen{
+.weeklyPlan table,.weeklyPlan tbody,.weeklyPlan .dayList,.weeklyPlan .decRow,.weeklyPlan .dayList td,.weeklyPlan .decRow td{display:block}
+.weeklyPlan thead,.planRow:not(.detailed) .planTask{display:none}
+.weeklyPlan tbody:first-of-type{border:0}
+.planRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:auto;padding:9px 14px 10px;row-gap:3px;column-gap:8px;align-items:center}
+.planRow.detailed{row-gap:9px;padding-block:12px}
+.planRow th,.planRow td,.planRow .weekCost{padding:0}
+.planRow th{grid-area:1/1/2/3}
+.weekLevel{grid-area:1/2/2/4;justify-self:end;pointer-events:none}
+.weekLevel b{font-size:17px;text-align:right}
+.goalMark{margin-left:auto;margin-right:0}
+.weekToggle{flex-direction:row;gap:6px;min-height:26px;justify-content:flex-start;align-items:center;width:fit-content}
+.weekToggle small{font-size:12px}
+.weekToggle span{gap:3px}
+.weekToggle strong{font-size:11.5px;padding:2px 4px}
+.planRow:not(.detailed){grid-template-columns:minmax(0,1fr) auto}
+.planRow:not(.detailed) :is(th,.weekLevel){grid-area:1/1/2/3}
+.compactTasks{display:flex;align-items:center;gap:12px;grid-area:2/1;min-height:22px;flex-wrap:wrap}
+.compactTasks span{font-size:12px;gap:3px}
+.detailed .compactTasks{display:none}
+.weekCost{grid-area:2/2;justify-self:end;font-size:12px}
+.weekCost span{display:inline}
+.detailed .weekCost{grid-area:4/3}
+.planTask{font-size:14px}
+.planTask .taskLabel{display:flex;font-size:12px;color:#64607b;font-weight:620;gap:4px}
+.planTask div{display:flex;align-items:center;gap:4px;justify-content:center;flex-wrap:wrap}
+.planTask small{font-size:11.5px}
+.planTask.extremePark{grid-area:4/1/5/3;display:flex;align-items:center;gap:7px}
+.planTask.blueberry div{gap:0 6px}
+#december{grid-template-columns:1fr 1fr;gap:7px;padding:11px 14px 14px}
+#december .decHeading{grid-column:1/-1}
+#december h3{font-size:16px}
+#december h3 span{font-size:13px}
+#december .decTime{padding:9px 11px}
+#december b{font-size:18px}
+#december small,#december em{font-size:12px}
+.stripButton>span{padding-inline:12px}
+.stripButton b,.stripButton .outcomeDate{font-size:19px}
+}}
+@media(max-width:640px){.exp-screen{
+.planFirst{gap:10px}
+.character{padding:12px 13px 6px}
+.character .entries{gap:9px 8px}
+.quick .entryBox{font-size:15px;padding:0 8px}
+.quickTools{gap:0 8px;justify-content:space-between;margin-top:4px}
+.quickTools button,.weeklyPrice{font-size:12px}
+.weeklyPrice{width:100%;justify-content:flex-end;border-top:1px solid var(--soft)}
+.stripButton{grid-template-columns:1.07fr 1.24fr .9fr 14px;padding:13px 10px}
+.stripButton .wideDate{display:none}
+.stripButton .shortDate{display:inline}
+.stripButton>span{padding-inline:6px;gap:3px}
+.stripButton small{font-size:11.5px;white-space:nowrap}
+.stripButton b,.stripButton .outcomeDate{font-size:clamp(14px,3.85vw,17px);white-space:nowrap}
+.stripButton svg{width:14px}
+.resultNote{font-size:12px;padding:0 12px 9px}
+.planHead{margin:0 2px 4px}
+.planHead h2{font-size:19px}
+.planHead button{font-size:12px}
+.compactTasks{gap:7px}
+.compactTasks span{gap:2px}
+.compactTasks small{font-size:11.5px}
+.planRow{padding-inline:12px}
+.weekToggle{font-size:13px}
+.planRow:not(.detailed) .weekToggle{padding-block:4px}
+.weekToggle small{font-size:11.5px}
+.weekLevel b{font-size:16px}
+#december{padding:4px 11px 12px;row-gap:4px}
+#december .supplyLink{font-size:12px;flex-shrink:0;max-width:54%;text-align:right}
+#december .decHeading h3{font-size:15px}
+#december .decHeading h3 span{font-size:12px;white-space:nowrap}
+#december .decTime{padding:9px}
+#december b{font-size:17px}
+}}
+@media(max-width:370px){.exp-screen{
+.compactTasks small{display:none}
+.stripButton b,.stripButton .outcomeDate{font-size:13px}
+.weekToggle{gap:3px}
+.weekToggle span{justify-content:flex-start}
+.weekLevel b,#december b{font-size:15px}
+.stripButton{padding-inline:8px}
+.stripButton>span{padding-inline:4px}
+.planTask.extremePark{gap:4px}
+.planTask .taskLabel{font-size:11.5px}
+.quickTools{gap:0 4px}
+}}
+@media(max-width:350px){.exp-screen{
+.weekToggle{display:grid;gap:0}
+.stripButton{grid-template-columns:1.08fr 1.2fr .85fr 12px;padding-inline:6px}
+.stripButton b,.stripButton .outcomeDate,.stripButton small{white-space:normal}
 }}
