@@ -4,7 +4,7 @@ import { MISSION_END } from "../../lib/challengers-s5-data.mjs";
 import { PIGGY_BANK, PASS_COLUMN_PRICE } from "../../lib/challengers-exp-sources.mjs";
 import { compareExpProducts, comparePassRoutes } from "../../lib/challengers-exp-plan.mjs";
 import { maxAttendBuy, maxPassBuy, PASS_NAMES, toEngine } from "./exp-input.mjs";
-import { atLevel, cost, fmt, koDate, md, mp, names, pct, plus, point, routes, targetText, tryPlan } from "./exp-model.mjs";
+import { atLevel, cost, fmt, koDate, md, mp, names, pct, plus, point, routes, targetText, tryPlan, keepParkPlan, withoutPaidPark } from "./exp-model.mjs";
 import { EditableNumber, Group, Icon, Note, Open, Pair, Tag, usePlanner } from "./exp-ui";
 
 const freeMP = {
@@ -91,7 +91,8 @@ function paidChoices(s) {
   if (s.pass && maxPassBuy(s)) all.push(["패스 1단계 보충", { buyPass: 1 }]);
   if (s.attend && maxAttendBuy(s)) all.push(["출석 1회 보충", { buyAttend: 1 }]);
   return all.map(([label, p]) => {
-    const patch = { ...freeMP, ...p, ...(p.sauna ? { use: { ...s.use, sauna: true } } : {}) };
+    const settings = { ...freeMP, ...p, ...(p.sauna ? { use: { ...s.use, sauna: true } } : {}) };
+    const patch = p.park || p.sunday ? keepParkPlan(s, settings) : withoutPaidPark(s, settings);
     return { label, patch, result: tryPlan({ ...s, ...patch }) };
   });
 }

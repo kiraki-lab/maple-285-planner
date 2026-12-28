@@ -5,6 +5,7 @@ import { expUnits } from "../../lib/challengers-score.mjs";
 import {
   COUNTDOWN_END, CRYSTAL_END, DRINK_END, PIGGY_BANK, WARMUP_REWARDS, WINTER_END, snowWeekOf,
 } from "../../lib/challengers-exp-sources.mjs";
+import { cleanDayEdits } from "../../lib/challengers-exp-edits.mjs";
 import { seasonInput } from "../../lib/challengers-exp-plan.mjs";
 
 export const STORAGE_KEY = "maple-challengers-s5-exp-v2";
@@ -78,7 +79,7 @@ const validDue = value => typeof value === "string" && value[10] === "T" && seas
 const seasonDateOrExpiry = date => dayNumber(date) !== null && date >= MISSION_START && date <= "2027-06-17";
 const record = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 const fromKeys = (keys, fn) => Object.fromEntries(keys.map(key => [key, fn(key)]));
-const itemFlags = [...ITEMS.map(itemSource), "dvaMech", "dvaBomb", "passBoosters", "supply", "warmup"];
+const itemFlags = [...ITEMS.map(itemSource), "dvaMech", "dvaBomb", "passBoosters", "supply", "warmup", "extremePark"];
 const dayFields = {
   donePark: 0, freeLeft: 2, freeBefore: 2, weekPark: 0, questDone: false, epicDone: false, dailyDone: false, huntDone: false,
   pigUsed: 0, entryDone: false, mechs: 10, bombs: 1, gauge: 0, progress: 0, inField: false,
@@ -89,7 +90,7 @@ const dayFields = {
 
 export function initialInput(date = EXAMPLE_DATE) {
   return {
-    level: 274, exp: 40, expSet: false, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
+    dayEdits: {}, level: 274, exp: 40, expSet: false, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
     burning: true, world: true, hyper: "auto", after285: true,
     hunt: 1, lastHunt: 1, lastPass: 1, kills: 9600, measured: 0, measuredBasis: -1, extra: 0, buff: 0, accumulation: 0, ring: 0, pendant: false, field: 0,
     coupon: true, parkOn: true, park: 2, sunday: 2, freeOnly: true, tickets: 0, special: sundayParkDays(date), specialAuto: true, specialPct: SUNDAY_PARK.pct,
@@ -130,7 +131,7 @@ export function changeStart(s, date, time, followToday = false) {
   const keep = sameWeek ? ["weekPark", "questDone", "epicDone", "attendedWeek", "opened", "logins", "weekKills", "bossMissions"] : [];
   if (followToday && date > s.date && snowWeekOf(date) === snowWeekOf(s.date)) keep.push("snowDone");
   return {
-    ...s, ...dayFields, ...fromKeys(keep, k => s[k]), date, time, followToday,
+    ...s, ...dayFields, dayEdits: cleanDayEdits(s.dayEdits, date), ...fromKeys(keep, k => s[k]), date, time, followToday,
     paidOn: s.paidOn === s.date || s.paidOn < date ? date : s.paidOn,
     special: s.specialAuto ? sundayParkDays(date) : s.special.filter(day => day >= date),
     ...(s.late ? {} : { passLevel: passLevel(date), claimFree: moved(s.claimFree),
@@ -204,7 +205,7 @@ export function restoreFields(data, today) {
   data = record(data);
   const base = initialInput(seasonDate(data.date) ? data.date : today.date);
   // 저장 기록에는 명시적으로 선택한 유효한 단계만 복구한다.
-  const result = { ...base, stage: 0 };
+  const result = { ...base, stage: 0, dayEdits: cleanDayEdits(data.dayEdits, base.date) };
   for (const [key, v] of Object.entries(base)) {
     const x = data[key];
     if (typeof v === "boolean" && typeof x === "boolean") result[key] = x;
@@ -313,7 +314,20 @@ export function mergeInputChanges(base, first, last, today = todayInput()) {
     if (b && typeof b === "object") return fromKeys(Object.keys(b), key => merge(before[key], a[key], b[key]));
     return b;
   }
-  const next = { ...merge(base, first, last) };
+  const next = { ...merge({ ...base, dayEdits: null }, { ...first, dayEdits: null }, { ...last, dayEdits: null }) };
+  // 날짜별 수정은 고정된 필드 목록이 아니므로 양쪽에서 새로 만든 날짜와 삭제도 병합한다.
+  const dates = new Set([base, first, last].flatMap(x => Object.keys(x.dayEdits ?? {})));
+  next.dayEdits = {};
+  for (const date of dates) {
+    const rows = [base, first, last].map(x => x.dayEdits?.[date] ?? {});
+    const row = {};
+    for (const key of new Set(rows.flatMap(x => Object.keys(x)))) {
+      const [old, a, b] = rows.map(x => x[key]);
+      const value = JSON.stringify(b) === JSON.stringify(old) ? a : b;
+      if (value !== undefined) row[key] = value;
+    }
+    if (Object.keys(row).length) next.dayEdits[date] = row;
+  }
   // 레벨을 바꾸면서 예시 경험치를 0으로 비운 탭보다 직접 입력한 쪽을 우선한다.
   if (!base.expSet && first.expSet !== last.expSet) next.exp = first.expSet ? first.exp : last.exp;
   return restoreFields(next, today);
@@ -336,6 +350,9 @@ export function toEngine(s) {
     coupon3x: s.coupon && s.use.coupon3x, coupon4x: s.coupon && s.use.coupon4x,
   };
   return seasonInput({
+    ...(s.dayEdits && Object.keys(s.dayEdits).length ? {
+      dayEdits: s.dayEdits, completedPark: s.donePark, completedHunt: s.huntDone,
+    } : {}),
     current: { date, time, level, exp, expUnit: "percent" }, targetLevel: s.goal, burning: s.burning,
     hyperPotionClaimed: s.hyper === "auto" ? undefined : s.hyper === "received",
     useBlueberryAfter285: s.after285, ownedLots, toggles,

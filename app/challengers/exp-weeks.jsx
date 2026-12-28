@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { DailyRow } from "./exp-daily";
 import { PIGGY_BANK } from "../../lib/challengers-exp-sources.mjs";
 import { Go, Group, Header, Icon, Open, Pair, Picture, Tag, usePlanner } from "./exp-ui";
 import { usualLevel } from "./exp-input.mjs";
@@ -141,12 +142,11 @@ const huntTime = n => [n >= 2 && Math.floor(n / 2) + "시간", n % 2 && "30분"]
 const counts = (key, n) => key === "hunt" ? huntTime(n) : quantity(key, n);
 const dash = <span className="emptyCount">—</span>;
 
-function PlanWeek({ week: w, first, december, pigEnd }) {
+function PlanWeek({ week: w, first, pigEnd }) {
   const { s, days, plan: { target } } = usePlanner();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(first);
   const q = w.quantities;
   const reached = target.days > 0 && w.start <= target.date && target.date <= w.end;
-  const showDecember = first && december;
   function value(key) {
     if (first && ((key === "epicDungeon" && s.epicDone) || (key === "extremePark" && s.questDone))) return "완료";
     if (key === "piggyBank" && pigEnd) return <span className="ended">종료</span>;
@@ -158,7 +158,7 @@ function PlanWeek({ week: w, first, december, pigEnd }) {
     return <>{counts(key, q[key])}{key === "epicDungeon" && <small>{s.stage ? s.stage + "단계" : "무료"}</small>}</>;
   }
   return <tbody data-week={w.week} className={first ? "currentWeek" : ""}>
-    <tr className={"planRow" + (first || expanded ? " detailed" : "")}>
+    <tr className={"planRow" + (expanded ? " showing" : "")}>
       <th scope="row">
         <button type="button" className="weekToggle" aria-expanded={expanded}
           aria-label={w.week + "주차 " + md(w.start) + "부터 " + md(w.end) + "까지 날짜별 경험치"}
@@ -182,32 +182,32 @@ function PlanWeek({ week: w, first, december, pigEnd }) {
       </td>)}
       <td className="weekCost"><b>{fmt(w.maplePoints)}</b><span> 메포</span></td>
     </tr>
-    {showDecember && <tr className="decRow"><td colSpan={9}>{december}</td></tr>}
     {expanded && <tr className="dayList"><td colSpan={9}>
-      <div className="weekDays">{days.map((day, i) => day.week === w.week &&
-        <DayRow day={day} index={i + 1} key={day.date} />)}</div>
+      {days.filter(d => d.week === w.week).map(day => <DailyRow key={day.date} day={day} />)}
     </td></tr>}
   </tbody>;
 }
 
 export function WeekPlan({ december, onSettings }) {
-  const { plan: { weeks, dec31 } } = usePlanner();
+  const { s, edit, plan: { weeks } } = usePlanner();
+  const changed = Object.values(s.dayEdits).reduce((n, row) => n + Object.keys(row).length, 0);
   const expiry = PIGGY_BANK.expiresAt.slice(0, 10);
   const stopped = weeks.find(w => w.end >= expiry && !w.quantities.piggyBank);
-  return <section className="weeklyPlan" aria-labelledby="planTitle">
-    <div className="planHead"><h2 id="planTitle">주차별 계획표</h2>
+  return <>{december}<section className="weeklyPlan" aria-labelledby="planTitle">
+    <div className="planHead"><h2 id="planTitle">날짜별 계획</h2>
+      {changed > 0 && <button type="button" className="text clearDays" onClick={() => edit({ dayEdits: {} })}>
+        고친 곳 {changed}개 · 모두 되돌리기</button>}
       <button type="button" className="text" onClick={onSettings}><Icon name="sliders" size={15} />세부 설정</button>
     </div>
-    <div className="panel"><table aria-label="주차별 계획표">
+    <div className="panel"><table aria-label="날짜별 계획">
       <thead><tr><th scope="col">주차 · 날짜</th><th scope="col">주 끝 예상 레벨</th>
         {planColumns.map(([key, label]) => <th scope="col" key={key} aria-label={key === "extremePark" ? names[key] : undefined}>
           <span><Picture source={key} size={19} />{label}</span></th>)}
         <th scope="col">메포</th>
       </tr></thead>
-      {weeks.map((w, i) => <PlanWeek key={w.week} week={w} first={!i} pigEnd={w === stopped}
-        december={dec31 && december} />)}
+      {weeks.map((w, i) => <PlanWeek key={s.date + w.week} week={w} first={!i} pigEnd={w === stopped} />)}
     </table></div>
-  </section>;
+  </section></>;
 }
 
 export function Weeks() {
