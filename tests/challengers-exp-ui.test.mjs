@@ -276,6 +276,41 @@ test("다른 날 저장한 입력을 불러올 때만 다시 맞추라고 안내
   assert.equal(savedBefore(stored(null), "2026-12-31"), false);
 });
 
+test("주소에 경험치가 비어 있으면 같은 레벨의 저장값을 보존하고, 0은 그대로 반영한다", () => {
+  const saved = { level: 276, exp: 83.425, expSet: true };
+  for (const hash of ["#level=276&exp=", "#level=276&exp=%20", "#level=276&exp"]) {
+    assert.deepEqual(linkedPosition(hash, saved), saved);
+  }
+  assert.deepEqual(linkedPosition("#level=276&exp=0", saved), { level: 276, exp: 0, expSet: true });
+  assert.deepEqual(linkedPosition("#level=277&exp=", saved), { level: 277, exp: 0, expSet: false });
+});
+
+test("손상된 경험치를 복구한 예시 40%는 직접 적은 값으로 저장하지 않는다", () => {
+  const load = data => readInput({ getItem: k => k === STORAGE_KEY ? JSON.stringify(data) : null }, today);
+  for (const data of [{ exp: -1 }, { exp: "숫자 아님", expSet: true }, { exp: 100, expSet: true }, { expSet: true }]) {
+    const restored = load(data);
+    assert.deepEqual([restored.level, restored.exp, restored.expSet], [274, 40, false]);
+    assert.equal(changeLevel(restored, 276).exp, 0);
+  }
+  assert.equal(changeLevel(load({ exp: 40 }), 276).exp, 40);
+});
+
+test("같은 저장값을 연 두 탭의 다른 칸은 합치고 같은 칸은 나중에 저장한 값을 쓴다", async () => {
+  const { mergeInputChanges } = await import("../app/challengers/exp-input.mjs");
+  const old = initialInput(today.date);
+  const first = withItem({ ...old, exp: 11, expSet: true }, "adv", 1000);
+  const last = withItem({ ...old, exp: 12, expSet: true }, "blueberry", 3);
+  const merged = mergeInputChanges(old, first, last, today);
+  assert.deepEqual([merged.exp, merged.bag.adv, merged.bag.blueberry], [12, 1000, 3]);
+  assert.deepEqual([old.exp, old.bag.adv, old.bag.blueberry], [40, 0, 0]);
+  const resetExample = changeLevel(old, 276);
+  const written = { ...old, expSet: true, exp: 11 };
+  for (const [a, b] of [[resetExample, written], [written, resetExample]]) {
+    const both = mergeInputChanges(old, a, b, today);
+    assert.deepEqual([both.level, both.exp, both.expSet], [276, 11, true]);
+  }
+});
+
 test("몬파 판수, 패스 단계, 버닝 상태를 누르는 자리에 그대로 적는다", () => {
   const view = (patch, part) => render(calculate({ ...screen, ...patch }), part);
   assert.match(view({ park: 2, sunday: 7 }, home.Habits), /aria-pressed="true"[^>]*>월~토 2·일 7</);
@@ -438,6 +473,21 @@ test("더 빨리 찍는 방법에는 실제로 당겨지는 것만 나오고 적
   }
 });
 
+for (const [start, exp, label, patch, beforeMP, afterMP, result] of [
+  ["2027-01-07", 88, "그란디스 일퀘 추가", { daily: true }, 35000, 37500, "1/28 (목)"],
+  ["2027-03-01", 10, "하루 사냥 2시간", { hunt: 4 }, 22500, 25000, "Lv.270 97.23%"],
+]) {
+  test("더 빨리 찍으려면 · " + label + "에 적용 전후의 메포 차액을 표시한다", () => {
+    const s = { ...initialInput(start), level: 264, exp, stage: 1, goal: 275, autoGoal: false, hunt: 0, daily: false };
+    const value = calculate(s), applied = tryPlan(editInput(s, patch));
+    const points = plan => plan.target.date ? plan.maplePoints.toTarget : plan.maplePoints.total;
+    assert.deepEqual([points(value.plan), points(applied)], [beforeMP, afterMP]);
+    const row = render(value, home.Faster).split('class="fasterRow"').find(r => r.includes(label + " 적용"));
+    assert.ok(row?.includes(result), label + "의 추천 결과가 유지되어야 합니다.");
+    assert.ok(row.includes("<small>+2,500 메포</small>"), row);
+  });
+}
+
 test("바꾸기 전과 뒤의 날짜를 견주고, 목표나 시작일이 바뀌면 견주지 않는다", () => {
   const at = (date, days, more = {}) => ({ date, days, goal: 280, start: "2026-12-27", end: "Lv.282", ...more });
   assert.equal(home.changeText(at("2027-01-02", 7), at("2027-01-19", 24)), "1/19 → 1/2 · 17일 빨라짐");
@@ -488,4 +538,33 @@ test("저금통을 껐다 켜면 고른 개수로 돌아오고, 목요일에 일
   const friday = changeStart(thursday, "2027-01-01", "00:00", true);
   assert.deepEqual([friday.claimFree, friday.claimExp, friday.claimPremium], [15, 11, 12]);
   assert.equal(changeStart({ ...thursday, claimExp: 15 }, "2027-01-01", "00:00", true).claimExp, 15);
+});
+
+test("유료 에픽이나 직접 고른 일과를 기본 일과로 표시하지 않는다", () => {
+  const fresh = { ...initialInput("2027-01-07"), level: 276, exp: 10, expSet: true, goal: 285, autoGoal: false };
+  const view = patch => render(calculate({ ...fresh, ...patch }), home.Outcome);
+  assert.match(view({}), /기본 일과 기준/);
+  for (const patch of [{ stage: 1 }, { dva: false }, { sauna: 1 }, { special: [], specialAuto: false }]) {
+    assert.doesNotMatch(view(patch), /기본 일과 기준/);
+  }
+});
+
+test("저금통 획득 마감 뒤에는 2시 전까지 보유분만 안내하고, 2시부터는 숨긴다", () => {
+  const before = initialInput("2027-01-20");
+  assert.match(render(calculate(before), home.Habits), /교환권 하루 2장/);
+  const last = changeStart(before, "2027-01-21", "01:30");
+  for (const count of [0, 4]) {
+    const value = calculate(withItem(last, "piggyBank", count));
+    const html = render(value, home.Habits);
+    assert.equal(value.days[0].quantities.piggyBank, Math.min(3, count));
+    assert.ok(html.includes("새벽 2시 전") && html.includes("보유분만") && !html.includes("교환권 하루"));
+  }
+  assert.doesNotMatch(render(calculate({ ...last, time: "02:00" }), home.Habits), /저금통/);
+});
+
+test("저금통을 보충하는 방법과 다른 교환권 개수를 안내하지 않는다", () => {
+  const view = pigMode => render(calculate({ ...screen, pigMode }), home.Habits);
+  for (const mode of ["entry", "owned"]) assert.ok(!view(mode).includes("교환권 하루"));
+  assert.ok(view("owned").includes("보유분만"));
+  assert.ok(view("exchange").includes("교환권 하루 3장"));
 });

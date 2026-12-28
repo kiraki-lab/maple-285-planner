@@ -50,7 +50,8 @@ function Item({ item }) {
   return <div className="inv">
     <Open id={"item:" + item} className=""><Picture source={item} size={24} />{names[item]}</Open>
     <small>{label}</small>
-    <EditableNumber name={"bag." + item} label={names[item] + " 보유량"} value={amount} onCommit={v => edit(withItem(s, item, v))} />
+    <EditableNumber name={"bag." + item} label={names[item] + " 보유량"} value={amount}
+      onCommit={(v, group) => edit(old => withItem(old, item, v), group)} />
     <Open id={"item:" + item}>{amount ? due(s.expiry[item]) + "까지" : "수량·기한 설정"}<Icon name={amount ? "edit" : "right"} size={12} /></Open>
     {amount > 0 && !s.use[itemSource(item)] && <small className="rose">일과에서 제외됨</small>}
   </div>;

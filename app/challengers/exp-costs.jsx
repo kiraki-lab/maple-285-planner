@@ -117,7 +117,7 @@ function Comparisons({ passes, rows }) {
 function Market({ name, title, wide = false }) {
   const { s, edit } = usePlanner();
   return <label className={wide ? "w" : ""}>{title}
-    <EditableNumber name={name} label={title} value={s[name]} onCommit={v => edit({ [name]: v })}
+    <EditableNumber name={name} label={title} value={s[name]} onCommit={(v, group) => edit({ [name]: v }, group)}
       placeholder="직접 입력" blankZero /></label>;
 }
 function Products() {
