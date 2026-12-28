@@ -3,7 +3,7 @@ import { addDays, dayNumber } from "../../lib/challengers-calendar.mjs";
 import { MISSION_END } from "../../lib/challengers-s5-data.mjs";
 import { PARK, PIGGY_BANK, WINTER_END } from "../../lib/challengers-exp-sources.mjs";
 import {
-  changeLevel, initialInput, isSunday, ITEM_LIMITS, passLevel, SUNDAY_PARK, sundayParkDays, pigPatch, todayRuns, usualLevel, validFieldNumber, withItem,
+  changeLevel, initialInput, isSunday, ITEM_LIMITS, passLevel, SUNDAY_PARK, sundayParkDays, pigPatch, todayRuns, toEngine, usualLevel, validFieldNumber, withItem,
 } from "./exp-input.mjs";
 import {
   atLevel, cost, firstArrival, fmt, koDate, listItems, md, mp, names, parkPaths, pct, plus, point, quantity, raw, seconds,
@@ -37,7 +37,8 @@ export function NumberBox({ field, label, value, onSet, min, max, suffix = "", o
   // keepSame: 예시와 같은 수를 적어도 직접 적은 값으로 남긴다.
   const save = n => { if (n !== value || keepSame) onSet(n, group.current); };
   function type(e) {
-    const raw = e.target.value.replaceAll(",", "").trim();
+    const typed = e.target.value.trim();
+    const raw = /^\d{1,3}(?:,\d{3})+$/.test(typed) ? typed.replaceAll(",", "") : typed;
     clearTimeout(timer.current);
     setDraft(raw);
     setError("");
@@ -52,7 +53,7 @@ export function NumberBox({ field, label, value, onSet, min, max, suffix = "", o
     const n = cancel ? null : draft === "" && min === 0 ? 0 : read(draft);
     if (n !== null) save(n);
     else {
-      if (!cancel) setError(step ? "0~" + max + "시간, 0.5 단위" : fmt(min) + "~" + fmt(max) + suffix);
+      if (!cancel) setError(step ? "0~" + max + "시간, 0.5 단위" : fmt(min) + "~" + fmt(max, 3) + suffix);
       rollback(group.current, !cancel);
     }
     setDraft(null);
@@ -118,7 +119,7 @@ export function Character() {
         options={() => levels.filter(lv => lv < 300 && usualLevel(lv)).map(lv => [lv, lv])}
         onSet={setLevel} />
       <NumberBox field="exp" label="경험치" value={s.exp} min={0} max={99.999} suffix="%" keepSame={!s.expSet} onSet={(exp, group) => edit({ exp, expSet: true }, group)} />
-      <NumberBox field="goal" label="목표 레벨" value={s.goal} min={260} max={300}
+      <NumberBox field="goal" label="목표 레벨" value={s.goal} min={s.level} max={300}
         options={goals}
         onSet={(goal, group) => edit({ goal, autoGoal: false }, group)} />
     </div>
@@ -139,6 +140,8 @@ function Sunday() {
   const isSure = day => SUNDAY_PARK.confirmed.includes(day);
   const sure = s.special.filter(isSure), guess = s.special.filter(day => !isSure(day));
   const usual = sundayParkDays(s.date);
+  const remaining = taken.filter(day => day >= s.date);
+  const restore = remaining.length ? remaining : usual.filter(day => !isSure(day));
   function choose(list) {
     const special = [...new Set(list)].sort();
     edit({ special, specialAuto: special.join() === usual.join() });
@@ -146,7 +149,7 @@ function Sunday() {
   const summary = [sure.length && sure.map(md).join("·") + " 확정", guess.length && guess.map(md).join("·") + " 예상"].filter(Boolean).join(", ");
   function guesses() {
     if (guess.length) { setTaken(guess); choose(sure); }
-    else choose([...sure, ...(taken.length ? taken : usual.filter(day => !isSure(day)))]);
+    else choose([...sure, ...restore]);
   }
   return <div className="sundayBox">
     <div className="sundayHead"><span><b><Icon name="spark" size={15} />선데이 메이플 몬파 {fmt(parkTimes(s), 1)}배</b>
@@ -158,7 +161,7 @@ function Sunday() {
       <div className="sundayDays">{sundays.map(day => <button type="button" key={day} data-sunday={day} aria-pressed={s.special.includes(day)}
         onClick={() => choose(s.special.includes(day) ? s.special.filter(d => d !== day) : [...s.special, day])}>
         {md(day)}{isSure(day) && <small>확정</small>}</button>)}</div>
-      {(guess.length > 0 || taken.length > 0 || usual.some(day => !isSure(day))) &&
+      {(guess.length > 0 || restore.length > 0) &&
         <button type="button" className="softBtn" onClick={guesses}>{guess.length ? "예상한 날 모두 빼기" : "3주마다 예상으로 넣기"}</button>}
     </>}
   </div>;
@@ -264,6 +267,16 @@ function Done() {
   </div>;
 }
 
+function piggyBankNote(s) {
+  if (s.date > PIGGY_BANK.acquireThrough) return "새벽 2시 전 · 보유분만";
+  const until = md(PIGGY_BANK.acquireThrough) + "까지";
+  if (!s.pigDaily) return until;
+  if (s.pigMode === "owned") return "보유분만";
+  if (s.pigMode === "entry") return until + " · 첫 응모 1개";
+  const tickets = s.pigDaily - (s.pigMode === "both" ? 1 : 0);
+  return until + (tickets ? " · 교환권 하루 " + tickets + "장" : "");
+}
+
 export function Habits() {
   const { s, edit } = usePlanner();
   const banking = s.date + "T" + s.time < PIGGY_BANK.expiresAt.slice(0, 16);
@@ -274,7 +287,7 @@ export function Habits() {
     <div className="cardHead"><h2>평소 일과</h2><small>누르면 바로 계산됩니다</small></div>
     <Hunting />
     <Parking />
-    {banking && <Habit source="piggyBank" title="저금통" note={"1/20까지" + (coins > 1 ? " · 교환권 하루 " + (coins - 1) + "장" : "")} id="item:piggyBank">
+    {banking && <Habit source="piggyBank" title="저금통" note={piggyBankNote(s)} id="item:piggyBank">
       <Choices label="저금통 하루 개수" current={coins} options={[[0, "없음"], [1, "1개"], [2, "2개"], [3, "3개"]]}
         onPick={n => edit(pigPatch(s, n))} />
     </Habit>}
@@ -341,14 +354,14 @@ function Why() {
   </section>;
 }
 
-const routineKeys = ["hunt", "parkOn", "park", "sunday", "daily", "epic", "attend", "attended", "pass", "pigDaily", "bag", "use"];
 export function Outcome() {
   const context = usePlanner();
   const { s, plan, change, why, setWhy } = context;
   const { target, seasonEnd, dec31 } = plan;
   const hit = target.days > 0, done = target.days === 0;
-  const base = initialInput(s.date);
-  const usual = routineKeys.every(key => JSON.stringify(s[key]) === JSON.stringify(base[key]));
+  // 출발점과 목표를 맞춘 뒤 실제 계산에 쓰인 일과·보상 설정을 비교한다.
+  const base = toEngine({ ...initialInput(s.date), time: s.time, level: s.level, exp: s.exp, goal: s.goal });
+  const usual = JSON.stringify(context.input) === JSON.stringify(base);
   const nextLevel = s.goal === 280 ? 285 : 280;
   const next = s.level < nextLevel ? firstArrival(context, nextLevel) : null;
   return <>
@@ -383,8 +396,9 @@ export function Faster() {
   const rows = useMemo(() => {
     const offer = suggestion({ s, plan });
     const parks = parkPaths(s).filter(r => !r.current && r.label !== "매일 2판")
-      .map(r => ({ ...r, label: "몬파 " + r.label, extra: r.cost - cost(plan) }));
-    return [...(offer ? [{ ...offer, extra: 0 }] : []), ...parks].filter(r => better(plan, r) && (r.target.date || r.extra <= 0));
+      .map(r => ({ ...r, label: "몬파 " + r.label, extra: r.cost - cost(plan) }))
+      .filter(r => r.target.date || r.extra <= 0);
+    return [...(offer ? [offer] : []), ...parks].filter(r => better(plan, r));
   }, [s, plan]);
   if (plan.target.days === 0) return null;
   return <section className="panel card" id="faster" aria-label="더 빨리 찍으려면">

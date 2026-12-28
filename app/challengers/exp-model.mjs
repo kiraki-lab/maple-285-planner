@@ -141,11 +141,13 @@ export function suggestion({ s, plan }) {
   }
   let best;
   for (const [patch, label] of candidates) {
-    const { target, seasonEnd } = tryPlan({ ...s, ...patch });
-    if (target.date && (!plan.target.date || target.date < plan.target.date)) return { patch, label, target, seasonEnd };
+    const candidate = tryPlan({ ...s, ...patch });
+    const { target, seasonEnd } = candidate;
+    const row = { patch, label, target, seasonEnd, extra: cost(candidate) - cost(plan) };
+    if (target.date && (!plan.target.date || target.date < plan.target.date)) return row;
     const end = best?.seasonEnd ?? plan.seasonEnd;
     if (!plan.target.date && (seasonEnd.level > end.level || (seasonEnd.level === end.level && seasonEnd.exp > end.exp))) {
-      best = { patch, label, target, seasonEnd };
+      best = row;
     }
   }
   return best;

@@ -99,17 +99,29 @@ export function Setting({ id, label, children }) {
 }
 
 export function EditableNumber({ name, label, value, onCommit, placeholder, blankZero = false }) {
+  const { rollback } = usePlanner();
+  const group = useRef(null);
   const [draft, setDraft] = useState(null);
   const [min, max, step = 1] = fieldRange(name);
   const display = blankZero && !value ? "" : value;
-  const invalid = draft !== null && !validFieldNumber(name, Number(draft));
   function change(e) {
     const el = e.currentTarget;
-    setDraft(el.value);
-    if (el.validity.valid && validFieldNumber(name, Number(el.value))) onCommit(Number(el.value));
+    const n = Number(el.value);
+    const valid = el.validity.valid && validFieldNumber(name, n);
+    setDraft({ text: el.value, invalid: !valid });
+    // 한 번에 적은 수 전체를 되돌려야 틀린 수의 앞자리만 저장되지 않는다.
+    if (valid) onCommit(n, group.current);
+    else rollback(group.current);
   }
   return <input type="number" name={name} aria-label={label} inputMode={step < 1 ? "decimal" : "numeric"}
-    aria-invalid={invalid || undefined} min={min} max={max} step={step} placeholder={placeholder} value={draft ?? display} onChange={change}
-    onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
-    onBlur={() => setDraft(null)} />;
+    aria-invalid={draft?.invalid || undefined} min={min} max={max} step={step} placeholder={placeholder} value={draft?.text ?? display} onChange={change}
+    onFocus={() => { group.current = Symbol(name); }}
+    onKeyDown={e => {
+      if (e.key === "Enter") e.currentTarget.blur();
+      if (e.key === "Escape") { e.preventDefault(); rollback(group.current); e.currentTarget.blur(); }
+    }}
+    onBlur={() => {
+      if (draft?.invalid) rollback(group.current, true);
+      setDraft(null);
+    }} />;
 }

@@ -1,8 +1,10 @@
 import { addDays, dayNumber, weekOf, weekRange } from "../../lib/challengers-calendar.mjs";
-import { MISSION_START, MISSION_END } from "../../lib/challengers-s5-data.mjs";
+import { DVA_HUNT_END, MISSION_START, MISSION_END, WEEKLY } from "../../lib/challengers-s5-data.mjs";
 import { kstTime, kstToday, SAVED_INPUT_KEY } from "../../lib/challengers-saved.mjs";
 import { expUnits } from "../../lib/challengers-score.mjs";
-import { PIGGY_BANK, WARMUP_REWARDS, snowWeekOf } from "../../lib/challengers-exp-sources.mjs";
+import {
+  COUNTDOWN_END, CRYSTAL_END, DRINK_END, PIGGY_BANK, WARMUP_REWARDS, WINTER_END, snowWeekOf,
+} from "../../lib/challengers-exp-sources.mjs";
 import { seasonInput } from "../../lib/challengers-exp-plan.mjs";
 
 export const STORAGE_KEY = "maple-challengers-s5-exp-v2";
@@ -28,7 +30,12 @@ export const SUNDAY_PARK = Object.freeze({
 export const sundayParkDays = date => [...SUNDAY_PARK.confirmed, ...SUNDAY_PARK.expected].filter(day => day >= date);
 // 기본값을 바꿀 때 올린다. 예전 기본값이 저장된 사람에게 새 기본값을 한 번만 적용한다.
 export const INPUT_REVISION = 2;
-export const defaultGoal = level => level >= 280 ? 285 : 280;
+export const defaultGoal = level => level < 280 ? 280 : Math.max(285, level);
+// 두 레벨씩 올라 직접 적은 목표를 지나쳤다면 자동 목표로 돌아간다.
+function alignGoal(next) {
+  if (!next.autoGoal && next.goal >= next.level) return next;
+  return { ...next, goal: defaultGoal(next.level), autoGoal: true };
+}
 // 버닝은 두 레벨씩 오른다. 홀수와 284는 직접 적을 때만 쓴다. 빌드 계산기와 같은 목록이다.
 export const usualLevel = level => level >= 285 || (level % 2 === 0 && level !== 284);
 // 빌드 계산기가 주소 끝에 붙여 보낸 레벨과 경험치. 경험치가 없으면 같은 레벨에 적어 둔 값을 지킨다.
@@ -36,7 +43,8 @@ export function linkedPosition(hash, saved) {
   const data = new URLSearchParams(hash.replace(/^#/, ""));
   const level = Number(data.get("level"));
   if (!validFieldNumber("level", level)) return null;
-  const exp = data.has("exp") ? Math.floor(Number(data.get("exp")) * 1000 + 1e-6) / 1000 : NaN;
+  const value = data.get("exp")?.trim();
+  const exp = value ? Math.floor(Number(value) * 1000 + 1e-6) / 1000 : NaN;
   const written = validFieldNumber("exp", exp), same = level === saved?.level;
   return { level, exp: written ? exp : same ? saved.exp : 0, expSet: written || (same && saved.expSet === true) };
 }
@@ -60,7 +68,7 @@ export function editInput(s, patch) {
   else if (next.measured === s.measured && s.measuredBasis < 0 && baseBonus(s) !== baseBonus(next)) {
     next.measuredBasis = baseBonus(s);
   }
-  return next;
+  return alignGoal(next);
 }
 export const todayRuns = s => isSunday(s.date) ? s.sunday : s.park;
 export const seasonDate = date => dayNumber(date) !== null && date >= MISSION_START && date <= MISSION_END;
@@ -100,11 +108,17 @@ export function initialInput(date = EXAMPLE_DATE) {
   };
 }
 
+// 주간 일과와 이벤트가 끝나는 날에는 자정까지 남은 시간만 쓴다.
+const timedDays = new Set([
+  COUNTDOWN_END, DECEMBER, DVA_HUNT_END, PIGGY_BANK.acquireThrough, PIGGY_BANK.expiresAt.slice(0, 10),
+  WINTER_END, CRYSTAL_END, DRINK_END, MISSION_END,
+  ...Array.from({ length: WEEKLY.maxWeeks }, (_, i) => weekRange(i + 1).end),
+]);
+
 export function todayInput(now = Date.now()) {
   const day = kstToday(now);
   const date = day < MISSION_START ? MISSION_START : day > MISSION_END ? MISSION_END : day;
-  return { date, time: date === day && [DECEMBER, "2027-01-21", "2027-02-18"].includes(date)
-    ? kstTime(now).slice(0, 5) : "00:00" };
+  return { date, time: date === day && timedDays.has(date) ? kstTime(now).slice(0, 5) : "00:00" };
 }
 
 export function changeStart(s, date, time, followToday = false) {
@@ -126,10 +140,10 @@ export function changeStart(s, date, time, followToday = false) {
 
 // 처음 화면의 예시(274레벨 40%)에서 레벨을 바꾸면 예시 경험치는 남기지 않는다. 직접 적은 40%는 expSet 으로 구별해 지킨다.
 export function changeLevel(s, level) {
-  const crossed = level >= 280 && s.level < 280;
+  const crossed = level >= 280 && s.level < 280 && s.goal <= level;
   const example = initialInput(s.date);
   const exp = !s.expSet && level !== s.level && s.level === example.level && s.exp === example.exp ? 0 : s.exp;
-  return { ...s, level, exp, ...(s.autoGoal || crossed ? { goal: defaultGoal(level), autoGoal: true } : {}) };
+  return alignGoal({ ...s, level, exp, autoGoal: s.autoGoal || crossed });
 }
 
 // 저금통은 하루 개수 하나로만 켜고 끈다. 0개가 끈 상태고, 끄기 전 개수는 pigBefore 에 남긴다.
@@ -196,8 +210,8 @@ export function restoreFields(data, today) {
     else if (enums[key]?.includes(x)) result[key] = x;
     else if (!enums[key] && ranges[key] && validNumber(x, ranges[key])) result[key] = x;
   }
-  // 표시가 없던 예전 저장값의 경험치는 직접 적은 것으로 본다.
-  if (typeof data.expSet !== "boolean") result.expSet = data.exp !== undefined;
+  // 예전 저장값도 유효한 경험치만 직접 적은 값으로 본다. 복구한 예시 40%는 제외한다.
+  result.expSet = validFieldNumber("exp", data.exp) && data.expSet !== false;
   if (clock(data.time)) result.time = data.time;
   if (seasonDate(data.paidOn)) result.paidOn = data.paidOn < result.date ? result.date : data.paidOn;
   if (dayNumber(data.prevDate) !== null && data.prevDate >= "2026-01-01" && data.prevDate <= MISSION_END) result.prevDate = data.prevDate;
@@ -225,7 +239,6 @@ export function restoreFields(data, today) {
   if (!result.measured) result.measuredBasis = -1;
   if (result.hold.hyperPotion <= 284) result.hold.hyperPotion = 0;
   if (!result.frozen && !result.frigid) result.snow = false;
-  if (result.autoGoal) result.goal = defaultGoal(result.level);
   if (!result.late) result.passLevel = passLevel(result.date);
   if (result.bag.hyperPotion284) result.hyper = "received";
   result.attendedWeek = Math.min(result.attended, result.attendedWeek);
@@ -237,7 +250,7 @@ export function restoreFields(data, today) {
   for (const k of ["claimFree", "claimExp", "claimPremium"]) result[k] = Math.min(result[k], maxClaim(result));
   result.buyPass = Math.min(result.buyPass, maxPassBuy(result));
   result.buyAttend = Math.min(result.buyAttend, maxAttendBuy(result));
-  return result.followToday ? changeStart(result, today.date, today.time, true) : result;
+  return alignGoal(result.followToday ? changeStart(result, today.date, today.time, true) : result);
 }
 
 function legacyFields(old, today) {
@@ -285,6 +298,21 @@ export function readInput(storage, today = todayInput()) {
 
 export function writeInput(storage, value) {
   storage.setItem(STORAGE_KEY, JSON.stringify(value));
+}
+
+// 같은 입력을 열어 둔 두 탭에서 각각 고친 칸을 모은다. 일요일 날짜처럼 한 목록은 통째로 고른다.
+export function mergeInputChanges(base, first, last, today = todayInput()) {
+  function merge(before, a, b) {
+    if (before === b) return a;
+    if (before === a || a === b) return b;
+    if (Array.isArray(b)) return JSON.stringify(before) === JSON.stringify(b) ? a : b;
+    if (b && typeof b === "object") return fromKeys(Object.keys(b), key => merge(before[key], a[key], b[key]));
+    return b;
+  }
+  const next = { ...merge(base, first, last) };
+  // 레벨을 바꾸면서 예시 경험치를 0으로 비운 탭보다 직접 입력한 쪽을 우선한다.
+  if (!base.expSet && first.expSet !== last.expSet) next.exp = first.expSet ? first.exp : last.exp;
+  return restoreFields(next, today);
 }
 
 export function toEngine(s) {
