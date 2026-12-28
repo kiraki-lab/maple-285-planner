@@ -792,3 +792,122 @@ input{scroll-margin-top:76px}
 .stripButton{grid-template-columns:1.08fr 1.2fr .85fr 12px;padding-inline:6px}
 .stripButton b,.stripButton .outcomeDate,.stripButton small{white-space:normal}
 }}
+
+/* 날짜별 계획 */
+.exp-screen {
+.planFirst>#december{border:1px solid #dfd8fa;border-radius:18px;padding-block:9px}
+.planHead{gap:10px;flex-wrap:wrap}
+.planHead .clearDays{margin-right:auto;font-size:13px}
+.weekToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.dayList>td{width:100%}
+.dailyRow{padding:18px 22px;display:grid;grid-template-columns:218px minmax(0,1fr);gap:18px;scroll-margin-top:78px}
+.dailyRow+.dailyRow{border-top:1px solid var(--soft)}
+.dailyRow.todayRow{background:#faf9ff}
+.dayTitle{align-self:start;display:grid;gap:3px;justify-items:start}
+.dateDetail{min-height:36px;font-size:16px;gap:6px}
+.dateDetail span{border-radius:5px;padding:2px 6px;background:#ece6ff;color:var(--deep);font-size:12px;font-weight:800}
+.dateDetail svg,.dayTitle small{color:var(--muted)}
+.dayTitle small{font-weight:650;font-size:12px}
+.dayResult{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:baseline}
+.dayResult strong{font-size:18px;letter-spacing:-.035em}
+.dayResult span{font-size:13px;font-weight:750;color:var(--mint)}
+.dayWork{min-width:0;align-self:center}
+.firstHint{font-size:13px;font-weight:620;color:#59478e;margin:0 0 9px}
+.dayChips,.addList,.dayFeedback,.adjustLine,.adjustEnd,.carryChoices{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.dayChips{gap:9px}
+.workChip,.removedChip,.addWork,.addList button{display:inline-flex;align-items:center;min-height:38px;gap:5px;
+border-radius:11px;font-size:13px;font-weight:650;border:1px solid #e4e0ee;background:white;padding-left:10px;max-width:100%}
+.workChip{padding-left:0;box-shadow:0 1px 2px #17123b07}
+.workChip.adjusted{background:#f0ecff;border-color:#c0b1f9}
+.workChip b{white-space:nowrap}
+.chipBody{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;align-items:center;justify-items:start;column-gap:8px;row-gap:1px;padding:6px 3px 6px 9px;min-height:54px}
+.chipBody small{font-size:12px;color:#4e5575;line-height:1.4;font-weight:620;grid-column:1;white-space:nowrap}
+.chipBody b{grid-area:1/2/3/3;justify-self:end}
+button.chipBody b{color:var(--deep);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c5b8fb}
+button.chipBody:hover,button.chipBody[aria-expanded=true]{background:#ece7ff;border-radius:10px 0 0 10px}
+.chipName{display:inline-flex;align-items:center;gap:5px}
+.shortName{display:none}
+.chipX{align-self:stretch;min-width:40px;min-height:40px;color:#7a738f;font-size:20px;font-weight:500;line-height:1;border-left:1px solid var(--soft);border-radius:0 10px 10px 0}
+.chipX:not(:disabled):hover{color:#a63a4e;background:#fff0f0}
+.addWork,.removedChip,.addList button{padding:6px 11px}
+.addWork{min-height:44px;align-self:center;background:transparent;border:1px dashed #b2a1ef;color:var(--deep)}
+.removedChip b{color:var(--deep);margin-left:3px}
+.removedChip{border-style:dashed;color:#716b80;background:#f6f5f9;font-size:12px}
+.removedChip .sprite{opacity:.55}
+.dayFeedback,.amountEditor,.addList{margin-top:10px;padding:10px 13px;background:#f2eeff;border-radius:12px;font-size:13px}
+.dayFeedback{padding-block:4px;gap:0 12px;scroll-margin-block:82px}
+.dayFeedback span{margin-right:auto}
+.dayFeedback button,.amountEditor button,.addList button{min-height:36px}
+.amountEditor{flex-basis:100%;max-width:590px}
+.adjustLine,.carryChoices{justify-content:flex-start;gap:6px 10px}
+.adjustLine>b{margin-right:auto;font-size:14px}
+.adjustCount{display:flex;align-items:center;gap:4px;background:white;border-radius:10px;padding:3px}
+.adjustCount input{width:92px;text-align:center;min-height:36px;padding:5px;font-size:16px}
+.adjustCount button,.carryChoices button{min-width:36px;background:#faf9ff;color:var(--deep);border-radius:8px;font-weight:750}
+.adjustCount button{font-size:18px}
+.adjustCount span{padding-right:5px}
+.carryChoices,.adjustEnd{margin-top:8px}
+.carryChoices button{padding-inline:10px}
+.carryChoices button[aria-pressed=true]{color:white;background:var(--deep)}
+.adjustEnd{justify-content:flex-end;gap:16px}
+.adjustEnd button:first-child:nth-last-child(3){margin-right:auto}
+.adjustEnd .primary{padding:6px 18px;min-height:36px}
+.amountEditor [role=alert]{color:#a33647;margin-top:9px}
+}
+@media(max-width:920px){.exp-screen{
+.planFirst>#december{padding:4px 11px 10px;row-gap:3px}
+.planFirst>#december .decTime{padding:7px 10px;gap:1px}
+.planRow.showing .compactTasks{display:none}
+.planRow.showing .weekCost{grid-area:2/2}
+.planRow.showing{padding-block:6px;row-gap:0}
+.planRow.showing .weekToggle{position:static;flex-direction:column;align-items:flex-start;gap:3px;padding:3px 0}
+.planRow.showing :is(th,.weekLevel){grid-column:1/-1;grid-row:1/3}
+.planRow.showing .weekLevel{align-self:start;margin-top:3px}
+.planRow.showing .weekCost{align-self:end;margin-bottom:2px}
+.planRow.showing .weekLevel:has(.goalMark){margin-bottom:23px}
+.weeklyPlan .dayList td{display:block}
+.dailyRow{display:block;padding:13px 15px 17px}
+.dayTitle{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin-bottom:7px}
+.dayResult{margin-left:auto;align-items:center;gap:6px}
+.dayTitle small{display:none}
+.dateDetail{font-size:14px;gap:4px}
+.dayResult strong{font-size:16px}
+.firstHint{font-size:12px;margin:0 0 9px}
+}}
+@media(max-width:520px){.exp-screen{
+.dailyRow{padding:9px 11px 14px}
+.dayTitle{gap:4px;margin-bottom:4px}
+.dayResult strong{font-size:15px}
+.dayResult span{font-size:12px}
+.dayChips{gap:8px}
+.addWork,.removedChip{font-size:12px;gap:4px;padding-left:7px}
+.workChip b{font-size:12px}
+.planHead .clearDays{font-size:12px}
+.planHead:has(.clearDays) button:last-child{display:none}
+.dayFeedback{font-size:12px;gap:0 9px;padding:5px 9px}
+.dayFeedback button{font-size:12px}
+}}
+
+@media(max-width:600px){.exp-screen{
+.dayChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.workChip{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:0;font-size:12px}
+.chipBody{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 3px;min-height:56px;
+padding:6px 7px;width:100%;min-width:0;justify-content:stretch;text-align:left}
+.chipBody b{grid-area:2/2;font-size:12px;line-height:1.35}
+.workChip[data-source=dvaBomb] .chipBody b,.workChip[data-source=saunaBought] .chipBody b{white-space:normal;overflow-wrap:anywhere}
+.chipBody small{font-size:11.5px}
+.chipName{grid-area:1/1/2/3;font-size:12.5px;gap:4px;line-height:1.45;word-break:keep-all}
+.chipName .fullName{display:none}
+.chipName .shortName{display:inline}
+.chipX{width:40px;font-size:22px}
+.dayChips>*{order:var(--pair)}
+.dayChips .amountEditor{grid-column:1/-1;order:calc(var(--pair) + 1);margin-top:0}
+.addWork,.removedChip{min-height:44px;line-height:1.35;word-break:keep-all}
+.dayChips .removedChip{flex-wrap:wrap;justify-content:center;align-content:center}
+.dayResult strong{color:var(--deep)}
+}}
+@media(max-width:380px){.exp-screen{
+.chipBody{padding-inline:5px}
+.chipName{font-size:12px;gap:3px}
+.chipBody b{font-size:11.5px}
+}}

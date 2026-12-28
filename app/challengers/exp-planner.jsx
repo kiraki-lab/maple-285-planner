@@ -224,6 +224,15 @@ export default function ChallengersPlanner() {
     setTab(0);
     setWhy(false);
   }
+  function showToday() {
+    const header = document.querySelector(".currentWeek .weekToggle");
+    if (header?.getAttribute("aria-expanded") === "false") header.click();
+    requestAnimationFrame(() => {
+      const today = document.getElementById("firstPlanDay");
+      today?.scrollIntoView({ block: "start" });
+      today?.querySelector("button")?.focus({ preventScroll: true });
+    });
+  }
   function jump(index, keyboard = false) {
     setDialog("");
     setTab(index);
@@ -238,7 +247,7 @@ export default function ChallengersPlanner() {
   }
   const Panel = panels[tab];
   const info = /^(result|average|dec|day:|source:|sum|inventory|spend|minimum|pool|per|help:)/.test(dialog) && dialog !== "decTime";
-  return <PlannerContext.Provider value={{ ...results, edit, rollback, open: setDialog, jump, toggleBackupRef, change, why, setWhy }}>
+  return <PlannerContext.Provider value={{ ...results, edit, rollback, undo, showToday, open: setDialog, jump, toggleBackupRef, change, why, setWhy }}>
     <div className="exp-screen" data-ready={restored}>
       <div className="wrap">
         <Title undo={pressUndo} reset={reset} canUndo={history.length > 0} ended={ended} />

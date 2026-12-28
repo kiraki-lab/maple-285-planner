@@ -57,9 +57,9 @@ test("실제 경로의 첫 화면은 네 탭과 274 40%, 에픽 1단계 1/13·18
   assert.deepEqual([...html.matchAll(/role="tab"[^>]*>(.*?)<\/button>/gs)].map(m => m[1].replace(/<[^>]+>/g, "")),
     ["내 일과", "보상 쓰는 때", "주차별 레벨", "비용 비교"]);
   for (const label of ["챌린저스 월드", "경험치 계산기", "1월 13일", "18일째", "Lv.285 34.38%",
-    "에픽 던전 1단계", "주차별 계획표", "새벽 2시 전 · 크림슨", "밤 · 검은 마법사", "280까지 레벨업 2번", "선데이 메이플 몬파 4배",
+    "에픽 던전 1단계", "날짜별 계획", "새벽 2시 전 · 크림슨", "밤 · 검은 마법사", "280까지 레벨업 2번", "선데이 메이플 몬파 4배",
     "골드리치의 저금통", "출석 보상", "그란디스 일퀘", "몬스터파크 주간 퀘스트"]) assert.ok(html.includes(label), label);
-  assert.match(html, /id="level".*id="hero".*id="planTitle".*<details class="planSettings">.*role="tablist"/s);
+  assert.match(html, /id="level".*id="hero".*id="december".*id="planTitle".*<details class="planSettings">.*role="tablist"/s);
   assert.doesNotMatch(html, /기본 일과 기준/);
   for (const key of ["arrival", "season", "cost", "early", "night"]) assert.ok(html.includes('data-result="' + key + '"'));
   for (const [id, value] of [["level", 274], ["exp", 40], ["goal", 280], ["bag\\.blueberry", 0], ["bag\\.adv", 0]]) {
@@ -619,6 +619,8 @@ test("시즌 주차와 소요 주수가 달라도 목표 달성일은 날짜가 
   const html = weeklyView(value);
   const rows = [...html.matchAll(/<tbody data-week="(\d+)"[^>]*>(.*?)<\/tbody>/gs)];
   assert.equal(rows.length, 12);
+  assert.match(rows[0][2], /aria-expanded="true".*data-date="2026-12-28".*12\/28 사냥 빼기.*사냥에 포함/s);
+  assert.ok(rows.slice(1).every(m => m[2].includes('aria-expanded="false"') && !m[2].includes("dailyRow")));
   assert.deepEqual(rows.filter(m => m[2].includes("1/14 280 달성")).map(m => m[1]), ["5"]);
   assert.match(rows[0][2], /1회<small>1단계<\/small>/);
   assert.match(rows[0][2], /1시간 30분/);
@@ -630,15 +632,15 @@ test("시즌 주차와 소요 주수가 달라도 목표 달성일은 날짜가 
   assert.equal(done.match(/>완료</g)?.length, 2);
 });
 
-test("12월 31일 띠는 전날 이번 주 다음에, 당일 이번 주 안에 표시하고 1월 1일에 숨긴다", () => {
+test("12월 31일 띠는 전날과 당일 모두 날짜별 계획 위에 표시하고 1월 1일에 숨긴다", () => {
   const view = date => weeklyView(calculate(initialInput(date)));
   const before = view("2026-12-30"), day = view("2026-12-31");
   for (const html of [before, day]) {
     assert.equal(html.match(/id="december"/g)?.length, 1);
     assert.match(html, /12월 31일 \(목\).*3주차 시작.*data-result="early".*data-result="night"/s);
   }
-  assert.match(before, /data-week="2".*id="december".*data-week="3"/s);
-  assert.match(day, /data-week="3".*id="december" class="inWeek"/s);
+  assert.match(before, /id="december".*data-week="2".*data-week="3"/s);
+  assert.match(day, /id="december" class="inWeek".*data-week="3"/s);
   assert.doesNotMatch(view("2027-01-01"), /id="december"|data-result="early"|data-result="night"/);
 });
 
@@ -762,6 +764,45 @@ if (EXP_CHROME_HELPER || EXP_PREVIEW_PORT) test("390 브라우저에서 무료�
   assert.equal(await active(), "late");
   assert.equal(await p.locator('[name="late"]').isChecked(), false);
   await click("닫기");
+
+  const row = date => p.locator('[data-date="' + date + '"]');
+  const tomorrow = row("2026-12-29"), first = row("2026-12-28");
+  await click("패스 EXP");
+  await click("무료");
+  await click("12/28 사냥 빼기");
+  assert.equal(await tomorrow.locator('[data-source="dvaMech"] b').innerText(), "10회");
+  assert.equal(await tomorrow.locator('[data-source="dvaBomb"] b').innerText(), "1회");
+  assert.equal(await tomorrow.locator(".dayResult span").innerText(), "+9.71%");
+  await click("12/28 사냥 되살리기");
+  await click("12/28 사냥 수량 고치기");
+  await first.locator(".amountEditor input").fill("60");
+  await click("적용");
+  assert.equal(await first.locator('[data-source="hunt"] b').innerText(), "1시간");
+  await p.locator(".clearDays").click();
+  await click("패스 무료");
+  await click("EXP");
+  await click("3주차 12/31부터 1/6까지 날짜별 경험치");
+  const thursday = row("2026-12-31");
+  await click("12/31 상급 EXP 교환권 수량 고치기");
+  const box = await thursday.locator(".amountEditor").boundingBox();
+  const chip = await thursday.locator('[data-source="adv"]').boundingBox();
+  assert.ok(box.y - chip.y - chip.height >= 0 && box.y - chip.y - chip.height <= 10);
+  await thursday.locator(".amountEditor input").fill("500");
+  await click("적용");
+  await click("12/31 블루베리 농장 수량 고치기");
+  await click("1장 줄이기");
+  await click("다음 날부터 쓰기");
+  await click("적용");
+  await p.reload();
+  await ready();
+  await click("3주차 12/31부터 1/6까지 날짜별 경험치");
+  assert.equal(await thursday.locator('[data-source="adv"] b').innerText(), "500장");
+  assert.equal(await thursday.locator('[data-source="blueberry"] b').innerText(), "2장");
+  assert.equal(await row("2027-01-01").locator('[data-source="blueberry"] b').innerText(), "1장");
+  await p.locator(".clearDays").click();
+  assert.equal(await thursday.locator('[data-source="adv"] b').innerText(), "1,000장");
+  assert.equal(await thursday.locator('[data-source="blueberry"] b').innerText(), "3장");
+  t.diagnostic("12/29 D.Va 10회·자폭 1회·+9.71%, 수량 편집 위치·이월·새로고침·모두 되돌리기 통과");
 
   await click("무료로");
   const raw = await p.evaluate(key => localStorage.getItem(key), STORAGE_KEY);

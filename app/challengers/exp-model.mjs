@@ -4,12 +4,13 @@ import {
   DVA_UNITS_PER_STAGE, DVA_UNITS_PER_MECH, DVA_HUNT, eventBonuses, dvaStageUnit, epicReward,
   extremeRaw, fieldRaw, grandisRaw, piggyBankRaw, desertSnowHourly, PIGGY_BANK,
 } from "../../lib/challengers-exp-sources.mjs";
-import { planExp, compareRewardTiming, compareMaplePointRoutes } from "../../lib/challengers-exp-plan.mjs";
+import { planExp, freeParkDays, compareRewardTiming, compareMaplePointRoutes } from "../../lib/challengers-exp-plan.mjs";
 import { MOB_BASE_EXP } from "../../lib/personal-data.mjs";
 import {
   itemConversionRequiredExperience as required, itemConversionRawExperience as itemRaw,
   blueberryRawForLevel, monsterParkRawForLevel, huntLevelFactor,
 } from "../../lib/exp-tables.ts";
+import { editCount } from "../../lib/challengers-exp-edits.mjs";
 import { expUnits } from "../../lib/challengers-score.mjs";
 import { baseBonus, extraPct, isSunday, measuredRate, toEngine } from "./exp-input.mjs";
 
@@ -23,7 +24,7 @@ export const names = {
   warmup: "워밍업 보상", supply: "서플라이", snowRush: "스노우 러시", frozenCrystal: "얼어붙은 결정",
   frigidCrystal: "혹한의 결정", steamEngine: "증기 엔진", desertSnow: "사막의 함박눈", piggyBank: PIGGY_BANK.name,
   passMakeup: "패스 보충", attendanceMakeup: "출석 보충", parkTicket: "몬스터파크 이용권",
-  free: "무료 패스", exp: "EXP 패스", premium: "프리미엄 패스", burning: "버닝 BEYOND MAX",
+  dayEdit: "날짜별 추가", free: "무료 패스", exp: "EXP 패스", premium: "프리미엄 패스", burning: "버닝 BEYOND MAX",
   piggyBankEntry: "첫 응모", piggyBankExchange: "금고 티켓 교환권", owned: "보유분", purchase: "구매분",
   drink: "드링크", winterPower: "윈터 파워업", challengersBonus: "챌린저스 월드", week: "주간 보상",
 };
@@ -59,6 +60,18 @@ export function quantity(key, n) {
   if (key === "dvaBomb" && n > 0 && n < .001) return "0.001회 미만";
   return fmt(n, key === "dvaBomb" ? 3 : 0) + unit;
 }
+// 항목마다 독립 반올림하면 합계가 어긋난다. 남은 0.01%p는 소수 잔여분이 큰 순서로 배분한다.
+export function displayedGains(day) {
+  const parts = positive(day.percentages).map(([key, n]) => {
+    const hundredths = Math.floor(n * 100);
+    return { key, hundredths, rest: n * 100 - hundredths };
+  });
+  const target = Number(day.percentGained.toFixed(2).replace(".", ""));
+  const extra = target - sum(parts.map(p => p.hundredths));
+  parts.sort((a, b) => b.rest - a.rest);
+  return Object.fromEntries(parts.map((p, i) => [p.key, (p.hundredths + Number(i < extra)) / 100]));
+}
+
 export const listItems = obj => positive(obj).map(([key, n]) => names[key] + " " + quantity(key, n)).join(" · ");
 
 export function unitValues(s, level = s.level) {
@@ -110,7 +123,7 @@ export function firstArrival({ s, days }, level) {
 // 지금 일과에서 몬파 판수만 바꾼 세 길
 export function parkPaths(s) {
   return [["매일 2판", 2, 2, "#8a90a6"], ["월~토 2판 · 일 7판", 2, 7, "#e39a2d"], ["매일 7판", 7, 7, "#2f9d8d"]].map(([label, park, sunday, color]) => {
-    const patch = { parkOn: true, park, sunday };
+    const patch = keepParkPlan(s, { parkOn: true, park, sunday });
     const current = s.parkOn && s.park === park && s.sunday === sunday;
     const { target, seasonEnd, maplePoints, ledger } = tryPlan({ ...s, ...patch });
     return { label, color, patch, current, target, seasonEnd, cost: maplePoints.toTarget ?? maplePoints.total,
@@ -133,7 +146,7 @@ export function suggestion({ s, plan }) {
   const candidates = [];
   if (!s.daily) candidates.push([{ daily: true }, "그란디스 일퀘 추가"]);
   if (!s.epic) candidates.push([{ epic: true, stage: 0 }, "주 1회 무료 에픽 추가"]);
-  if (!s.parkOn || s.park < 2) candidates.push([{ parkOn: true, park: 2, sunday: 2 }, "무료 몬파 두 판"]);
+  if (!s.parkOn || s.park < 2) candidates.push([keepParkPlan(s, { parkOn: true, park: 2, sunday: 2 }), "무료 몬파 두 판"]);
   if (!s.attend && s.date <= "2027-02-17") candidates.push([{ attend: true }, "출석 보상 반영"]);
   if (!s.dva && s.hunt && s.date <= "2027-01-20") candidates.push([{ dva: true }, "D.Va 가동과 자폭"]);
   for (const hunt of [1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 36, 48]) {
@@ -183,20 +196,63 @@ export function historySpeed(s) {
     null : addDays(s.date, Math.max(0, days - 1)) };
 }
 
+// 기존 숫자형 수정표도 후보 일과를 대입하기 전에 시작일 계획을 기록한다.
+export function keepParkPlan(s, patch) {
+  const row = s.dayEdits?.[s.date];
+  if (typeof row?.park !== "number") return patch;
+  const planned = s.donePark + (tryPlan({ ...s, dayEdits: {} }).ledger[0]?.quantities.park ?? 0);
+  const park = { count: row.park, planned };
+  return { ...patch, dayEdits: { ...s.dayEdits, [s.date]: { ...row, park } } };
+}
+
+// 무료 비교를 실제 적용할 때에도 해당 날짜의 무료분과 보유 티켓만 남긴다.
+// 일과가 두 판이어도 사용자가 날짜별로 추가한 유료 판은 원래 설정에서 유지한다.
+export function withoutPaidPark(s, patch, preserveTickets = false) {
+  patch = keepParkPlan(s, patch);
+  const tickets = preserveTickets && s.tickets > 0;
+  if (!tickets && !Object.values(s.dayEdits ?? {}).some(row => editCount(row.park) > 0)) return patch;
+  const dayEdits = { ...(patch.dayEdits ?? s.dayEdits) };
+  let changed = false;
+  const days = preserveTickets ? freeParkDays(toEngine(s)) : tryPlan({ ...s, ...patch }).ledger;
+  for (const day of days) {
+    const row = dayEdits[day.date];
+    if (!day.park) continue;
+    const count = day.park.free + day.park.tickets;
+    // 평소 일과는 무료 두 판으로 낮추되, 이미 보유한 입장권을 쓰던 날은 보존한다.
+    if (tickets && day.park.tickets && row?.park === undefined) {
+      const daily = isSunday(day.date) ? patch.sunday : patch.park;
+      const remaining = Math.max(0, daily - (day.date === s.date ? s.donePark : 0));
+      if (count > remaining) {
+        dayEdits[day.date] = { ...row, park: day.date === s.date ? { count, planned: s.donePark + count } : count };
+        changed = true;
+      }
+      continue;
+    }
+    if (!row?.park || (preserveTickets ? editCount(row.park) <= count : !day.park.paid)) continue;
+    // 무료 경로에서 취소한 판은 이미 돈 판이 아니다. 원래 완료한 수만 고정한다.
+    const park = row.park.planned === undefined ? count :
+      { count, planned: Math.max(0, row.park.planned - row.park.count) + count };
+    dayEdits[day.date] = { ...row, park };
+    changed = true;
+  }
+  return changed ? { ...patch, dayEdits } : patch;
+}
+
 export function routePatch(s, row) {
-  if (row.freeOnly) return {
+  if (row.freeOnly) return withoutPaidPark(s, {
     park: Math.min(2, s.park), sunday: Math.min(2, s.sunday), freeOnly: true, stage: 0, sauna: 0,
     adjustSauna: false, buyAttend: 0, buyPass: 0,
-  };
-  return { park: row.parkRuns, sunday: row.sundayParkRuns, stage: row.epicStage,
-    sauna: row.saunaHoursPerWeek, adjustSauna: row.saunaHoursThisWeek !== row.saunaHoursPerWeek, firstSauna: row.saunaHoursThisWeek };
+  }, true);
+  return keepParkPlan(s, { park: row.parkRuns, sunday: row.sundayParkRuns, stage: row.epicStage,
+    sauna: row.saunaHoursPerWeek, adjustSauna: row.saunaHoursThisWeek !== row.saunaHoursPerWeek, firstSauna: row.saunaHoursThisWeek });
 }
 
 // 첫날 남은 판수는 일과를 바꾸면 함께 달라진다. 실제 적용할 설정과 같은 값으로 비교한다.
 export function routes(s, input) {
   const { rows } = compareMaplePointRoutes(input);
+  const pinned = keepParkPlan(s, {});
   return rows.map(row => {
-    const patch = routePatch(s, row);
+    const patch = { ...pinned, ...routePatch({ ...s, ...pinned }, row) };
     if (!row.freeOnly && !s.donePark) return { ...row, patch };
     const plan = tryPlan({ ...s, ...patch });
     return { ...row, patch, target: plan.target, seasonEnd: plan.seasonEnd,

@@ -187,7 +187,7 @@ export function Character() {
       </Open>
       <button className="quickBurn" type="button" role="switch" aria-label="버닝 BEYOND MAX" aria-checked={s.burning}
         onClick={() => edit({ burning: !s.burning })}><Icon name="fire" size={16} />버닝 {s.burning ? "켬" : "끔"}</button>
-      <Open id="today">오늘 이미 한 일<Icon name="right" size={13} /></Open>
+      <button type="button" className="text" onClick={context.showToday}>오늘 이미 한 일<Icon name="right" size={13} /></button>
       {stage > 0 && <div className="weeklyPrice" role="group" aria-label={"에픽 던전 " + epicNames[stage] + " · 현재 레벨 기준 주 " + price(stage)}>
         에픽 던전 {epicNames[stage]} · 주 {price(stage)}
         <button type="button" className="text" onClick={() => edit({ epic: true, stage: 0 })}>무료로</button>
