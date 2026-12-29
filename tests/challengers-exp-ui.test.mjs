@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { planExp, seasonInput, compareMaplePointRoutes, comparePassRoutes, previewInventory } from "../lib/challengers-exp-plan.mjs";
 import { addDays, weekOf } from "../lib/challengers-calendar.mjs";
+import { recommendRewardOrder } from "../lib/challengers-exp-order.mjs";
 import {
   changeLevel, changeStart, editInput, initialInput, isSunday, linkedPosition, passLevel, pigPatch, readInput, savedBefore, STORAGE_KEY, toEngine, todayInput, usualLevel, validFieldNumber, withItem, writeInput,
 } from "../app/challengers/exp-input.mjs";
@@ -45,6 +46,74 @@ before(async () => {
   WeekPlan = (await load("exp-weeks.jsx")).WeekPlan;
 });
 after(async () => { await vite?.close(); });
+
+const orderSample = () => ({ ...initialInput("2026-12-30"), followToday: false, level: 276, expSet: true,
+  exp: 0, autoGoal: false, goal: 285, pass: 2 });
+async function orderView(s, patch = {}) {
+  const { OrderResult, orderHold } = await vite.ssrLoadModule("/app/challengers/exp-order.jsx");
+  const value = calculate(s);
+  const result = { ...recommendRewardOrder(value.input), ...patch };
+  const html = render(value, OrderResult, { ...value, result, pending: false });
+  assert.doesNotMatch(html, forbidden);
+  return { html, result, hold: orderHold(result.holdUntil ?? {}) };
+}
+
+test("추천 순서와 첫 사용 단가, 적용 때 옛 보관 해제와 재계산 결과", async () => {
+  const s = orderSample();
+  s.hold.potion269 = 284;
+  const { html, result, hold } = await orderView(s);
+  assert.deepEqual([...html.matchAll(/data-order-key="(.*?)"/g)].map(m => m[1]), result.firstUses.map(u => u.key));
+  assert.match(html, /지금 1,000장 6,614.1억 → 그때 9,141.7억.*1.38배/);
+  assert.match(html, /284부터 씁니다/);
+  assert.match(html, /이 순서로 적용/);
+  assert.deepEqual(hold, { ...initialInput().hold, adv: 284, dvaBomb: 280 });
+  const next = editInput(s, { hold });
+  const plan = planExp(toEngine(next));
+  assert.equal(plan.target.date, "2027-01-21");
+  assert.match(html, /Lv.285 도달 1\/21/);
+  assert.equal(point(plan.seasonEnd), point(result.recommendation.seasonEnd));
+  const applied = await orderView(next);
+  assert.match(applied.html, /지금 이 순서로 계산하고 있습니다/);
+  assert.doesNotMatch(applied.html, /orderApply/);
+});
+
+test("추천 없음은 놓치는 에픽과 바로 쓸 때의 비용을 알리고 모두 바로 쓰기만 연다", async () => {
+  const s = { ...orderSample(), level: 270 };
+  s.hold.epicDungeon = 284;
+  const { html, result, hold } = await orderView(s);
+  assert.equal(result.status, "noSafeChoice");
+  assert.match(html, /에픽 던전 8회를 놓칩니다/);
+  assert.match(html, /28일 빠르지만 시즌 전체에 92,500 메포가 더 듭니다/);
+  assert.match(html, /모두 바로 쓰기/);
+  assert.doesNotMatch(html, /이 순서로 적용/);
+  assert.deepEqual(toEngine(editInput(s, { hold })).holdUntil, {});
+});
+
+test("보상 즉시 사용, 미달 마감과 상급권 미입력, 현재가 빠른 경우와 작은 차이", async () => {
+  const s = { ...orderSample(), level: 291, goal: 300 };
+  s.bag.adv = 2000;
+  const immediate = await orderView(s);
+  assert.match(immediate.html, /받는 대로 쓰면 됩니다/);
+  assert.ok(immediate.html.includes("마감 " + point(tryPlan(s).seasonEnd)));
+  assert.match(immediate.html, /291레벨의 상급 EXP 교환권 1장당 경험치/);
+  assert.doesNotMatch(immediate.html, /orderApply|data-order-key="adv"/);
+  const later = await orderView({ ...s, exp: 80, advRates: { ...s.advRates, 292: 1100000000 } });
+  const adv = later.html.match(/data-order-key="adv".*?<\/li>/s)?.[0] ?? "";
+  assert.match(adv, /292부터 씁니다.*1\/6 Lv.292.*1,000장 1.1조/);
+  assert.doesNotMatch(adv, /바로|지금/);
+  assert.match(later.html, /291레벨의 상급 EXP 교환권 1장당 경험치/);
+  const sample = orderSample();
+  const { html, result } = await orderView(sample);
+  assert.match(html, /도달일은 같고 마감 \+0\.63%p/);
+  assert.match(html, /더 기다려도 양이 같습니다/);
+  // 검색 결과의 드문 조합은 비교 값만 바꿔 문구와 부호를 검사한다.
+  const view = async fields => (await orderView(sample, { vsCurrent: { ...result.vsCurrent, ...fields } })).html;
+  assert.doesNotMatch(await view({ gaugeGainPp: .099 }), /마감 \+/);
+  assert.match(await view({ reach: "gained", daysSaved: null }), /이렇게 쓰면 목표에 닿습니다/);
+  const slower = await view({ daysSaved: -1, maplePointsChange: -2500 });
+  assert.match(slower, /지금 방식이 1일 빠릅니다/);
+  assert.match(slower, /지금 방식은 시즌 전체 2,500 메포 더 듭니다/);
+});
 
 const render = (value, Component, props = {}) => renderToStaticMarkup(
   createElement(context.Provider, { value }, createElement(Component, props)));
@@ -732,6 +801,60 @@ test("에픽 던전의 보상 선택은 단계와 배율을, 내 일과의 선�
 // 정적 렌더에는 클릭·초점·재로드가 없다. 로컬 캡처 환경에서는 같은 Chrome과
 // pages 빌드를 연결해 실제 저장 경로까지 확인한다. 일반 CI에는 브라우저가 필요 없다.
 const { EXP_CHROME_HELPER, EXP_PREVIEW_PORT } = process.env;
+// 로컬 Pages 사본에서 실제 클릭과 한 단계 되돌리기를 검사한다.
+const { EXP_ORDER_CHROME, EXP_ORDER_PORT } = process.env;
+if (EXP_ORDER_CHROME || EXP_ORDER_PORT) test("보상 탭에서만 계산하고 레벨 변경 뒤 적용·되돌리기로 이전 보관 전체를 복원한다", async t => {
+  assert.match(EXP_ORDER_PORT, /^\d+$/);
+  const { openChrome } = await import(pathToFileURL(EXP_ORDER_CHROME).href);
+  const browser = await openChrome();
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    locale: "ko-KR", timezoneId: "Asia/Seoul" });
+  p.setDefaultTimeout(10000);
+  const base = "http://127.0.0.1:" + EXP_ORDER_PORT + "/maple-285-planner/";
+  // layout의 공개 아이콘 절대 주소도 오프라인에서 같은 빌드로 받는다.
+  await p.context().route("https://kiraki-lab.github.io/maple-285-planner/site-icon/*", async route => {
+    const file = new URL(route.request().url()).pathname.split("/").at(-1);
+    await route.fulfill({ response: await p.request.get(base + "site-icon/" + file) });
+  });
+  const errors = [], workers = [];
+  p.on("pageerror", e => errors.push(e.message));
+  p.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+  p.on("worker", worker => workers.push(worker.url()));
+  const initial = initialInput("2027-02-07");
+  const s = { ...initial, level: 268, exp: 49.046, expSet: true, followToday: false, autoGoal: false, pass: 0, hunt: 8,
+    bag: { ...initial.bag, blueberry: 2, adv: 6000, potion269: 1, potion279: 1, booster: 5 },
+    hold: { ...initial.hold, adv: 290 } };
+  await p.addInitScript(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [STORAGE_KEY, s]);
+  const ready = () => p.locator('.rewardOrder[aria-busy="false"] .orderOutcome').waitFor();
+  const saved = () => p.evaluate(key => JSON.parse(localStorage.getItem(key)).hold, STORAGE_KEY);
+  const first = () => p.locator(".orderName").first().innerText();
+  const arrival = () => p.locator('[data-result="arrival"]').first().innerText();
+  await p.goto(base + "challengers/");
+  await p.locator('.exp-screen[data-ready="true"]').waitFor();
+  assert.equal(workers.length, 0);
+  await p.locator("#tab1").click();
+  await ready();
+  assert.ok(workers.some(url => url.startsWith(base + "assets/exp-order.worker-")));
+  assert.equal(await first(), "에픽 던전");
+  await p.locator(".character .entryDrop").first().click();
+  await p.locator(".character .entryList button").filter({ hasText: /^266$/ }).click();
+  await ready();
+  assert.equal(await first(), "성장 비약 269");
+  assert.match(await arrival(), /3\/4/);
+  assert.match(await p.locator(".orderOutcome").innerText(), /2\/28/);
+  await p.locator(".orderApply").click();
+  await ready();
+  assert.match(await arrival(), /2\/28/);
+  assert.deepEqual(await saved(), { ...initial.hold, potion279: 270 });
+  assert.equal(await p.locator(".orderApply").count(), 0);
+  await p.locator(".topButtons button").first().click();
+  await ready();
+  assert.deepEqual(await saved(), s.hold);
+  assert.match(await arrival(), /3\/4/);
+  assert.deepEqual(errors, []);
+});
+
 if (EXP_CHROME_HELPER || EXP_PREVIEW_PORT) test("390 브라우저에서 무료로 한 번 저장·재로드, 진행도와 서플라이 초점", async t => {
   assert.ok(EXP_CHROME_HELPER);
   assert.match(EXP_PREVIEW_PORT, /^\d+$/);
