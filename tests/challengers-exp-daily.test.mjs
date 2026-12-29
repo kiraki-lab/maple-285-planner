@@ -3,14 +3,221 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { displayedGains, parkPaths, routePatch, routes, tryPlan } from "../app/challengers/exp-model.mjs";
 import { addDays } from "../lib/challengers-calendar.mjs";
-import { planExp, comparePassRoutes, compareMaplePointRoutes } from "../lib/challengers-exp-plan.mjs";
-import { initialInput, readInput, writeInput, toEngine, changeStart, mergeInputChanges } from "../app/challengers/exp-input.mjs";
+import { planExp, comparePassRoutes, compareMaplePointRoutes, previewInventory } from "../lib/challengers-exp-plan.mjs";
+import { initialInput, readInput, writeInput, toEngine, changeStart, sameInput, mergeInputChanges, todayInput,
+  needsClockRefresh, editInput, restoreFields } from "../app/challengers/exp-input.mjs";
 
 const start = "2026-12-28", tomorrow = "2026-12-29", thu = "2026-12-31";
 const base = { ...initialInput(start), level: 264, exp: 30, pass: 2, hunt: 4 };
 const simulate = (dayEdits = {}, patch = {}, analysis = false) =>
   planExp(toEngine({ ...base, ...patch, dayEdits }), { analysis });
 const day = (plan, date = start) => plan.ledger.find(row => row.date === date);
+
+const lastDay = "2027-03-17";
+function isolated(date, patch = {}) {
+  const s = initialInput(date);
+  return { ...s, level: 278, exp: 99.9, expSet: true, followToday: false, pass: 0, hunt: 0,
+    epic: false, parkOn: false, park: 0, sunday: 0, daily: false, dva: false, attend: false, pigDaily: 0,
+    ...patch, bag: { ...s.bag, ...patch.bag }, expiry: { ...s.expiry, ...patch.expiry },
+    hold: { ...s.hold, ...patch.hold } };
+}
+const auditPlan = (s, analysis = false) => planExp(toEngine(s), { analysis, details: true });
+const atKst = stamp => todayInput(Date.parse(stamp + "+09:00"));
+function reopen(s, stamp) {
+  const map = new Map();
+  const storage = { getItem: key => map.get(key) ?? null, setItem: (k, v) => map.set(k, v) };
+  writeInput(storage, s);
+  return readInput(storage, atKst(stamp));
+}
+
+test("점검 1: 사우나 충전 360회 중 마감 전 5초 단위만 쓰고 잔량은 기한 뒤에도 남는다", () => {
+  const dawn = auditPlan(isolated(thu, { time: "01:40", bag: { sauna: 1 } }), true).dec31.before02;
+  assert.deepEqual([dawn.used.sauna, dawn.timedSeconds, dawn.percent.toFixed(3)], [1, 239 * 5, "0.631"]);
+  assert.equal(dawn.saunaSeconds, 1195);
+  const a = auditPlan(isolated(lastDay, { time: "23:40", bag: { sauna: 1 }, expiry: { sauna: lastDay + "T23:42" } }));
+  assert.deepEqual(a.ledger.map(r => [r.used.sauna, r.timedSeconds]), [[1, 1200], [0, 600]]);
+  assert.deepEqual(a.seasonEnd, auditPlan(isolated(lastDay, { time: "23:40", sauna: .5 })).seasonEnd);
+  assert.equal(a.totals.sauna + a.totals.saunaBought, auditPlan(isolated(lastDay, { bag: { sauna: 1 } })).totals.sauna);
+  for (const expiresAt of [thu + "T23:42", "2027-03-18T02:00"]) {
+    const s = isolated(thu, { exp: 0, followToday: true, time: "23:40", bag: { sauna: 1 }, expiry: { sauna: expiresAt } });
+    const next = reopen(s, "2027-01-01T00:00:00");
+    assert.deepEqual([next.bag.sauna, next.saunaTicks], [1, 120]);
+    const d = auditPlan(next).ledger[0];
+    assert.deepEqual([d.used.sauna, d.quantities.saunaBought, d.timedSeconds, d.exp], [0, 120, 600, 101303797200]);
+    const preview = previewInventory(toEngine(s));
+    assert.deepEqual(preview.usage.map(r => r.timedSeconds), [1200, 600]);
+    assert.equal(preview.usage[1].exp, preview.end.exp);
+    assert.equal(previewInventory(toEngine(next)).end.exp, d.exp);
+    assert.equal(auditPlan(next).maplePoints.total, 0);
+    let live = s;
+    for (let k = 1; k < 40; k++) {
+      const t = todayInput(Date.parse(thu + "T23:40:00+09:00") + k * 30000);
+      live = changeStart(live, t.date, t.time, true, t.observed);
+    }
+    assert.deepEqual(auditPlan(changeStart(live, "2027-01-01", "00:00", true)).seasonEnd, auditPlan(next).seasonEnd);
+    assert.deepEqual(auditPlan(reopen(live, "2027-01-01T00:00:00")).seasonEnd, auditPlan(next).seasonEnd);
+    const off = { ...s, time: "22:40", use: { ...s.use, sauna: false } };
+    const enabled = editInput(changeStart(off, thu, "23:40", true), { use: s.use });
+    const refreshed = changeStart(enabled, thu, "23:59", true, "23:59:30");
+    for (const restored of [changeStart(refreshed, "2027-01-01", "00:00", true), reopen(refreshed, "2027-01-01T00:00:00")]) {
+      assert.equal(restored.saunaTicks, 120);
+      assert.equal(auditPlan(restored).ledger[0].exp, 101303797200);
+    }
+  }
+  const cap = auditPlan(isolated(lastDay, { level: 299, exp: 99.999, bag: { sauna: 1 } })).ledger[0];
+  assert.equal(cap.timedSeconds, 1800);
+  const at = time => planExp({ ...toEngine(isolated(lastDay, { bag: { sauna: 2 } })),
+    current: { date: lastDay, time, level: 278 } }, { analysis: false }).ledger;
+  assert.equal(at("23:59:01")[0].used.sauna, 0);
+  assert.equal(at("23:59:00")[0].timedSeconds, 60);
+  assert.equal(at("23:29:01")[0].used.sauna, 1);
+  assert.equal(at("23:30:05")[1].timedSeconds, 1805);
+});
+
+test("점검 2: 에픽 보류 시 예약 시간 반환, 다른 보상으로 문턱을 넘으면 기존 예약 유지", () => {
+  for (const [date, time] of [[thu, "01:20"], [lastDay, "23:20"]]) {
+    const result = patch => {
+      const r = auditPlan(isolated(date, { time, hunt: 1, ...patch }), date === thu);
+      return date === thu ? r.dec31.before02 : r.ledger[0];
+    };
+    const skipped = result({ epic: true, hold: { epicDungeon: 285 } });
+    assert.equal(skipped.exp, result({}).exp);
+    assert.equal(skipped.quantities.hunt, 1);
+    assert.equal(skipped.quantities.epicDungeon, 0);
+    const crossed = result({ epic: true, hold: { epicDungeon: 280 }, bag: { adv: 1000 } });
+    assert.equal(crossed.quantities.epicDungeon, 1);
+    assert.equal(crossed.quantities.hunt, 0);
+  }
+  const all = isolated(start, { timeAll: true, hunt: 1, epic: true, hold: { epicDungeon: 299 },
+    dayEdits: { [start]: { adv: 500 } } });
+  const delayed = auditPlan(all);
+  const disabled = auditPlan({ ...all, epic: false });
+  assert.deepEqual(delayed.ledger.map(r => [r.timedSeconds, r.exp]), disabled.ledger.map(r => [r.timedSeconds, r.exp]));
+});
+
+
+test("점검 3: 편집 시각별 기준량, 만료 뒤 추가, 복원과 탭 병합", () => {
+  for (const key of ["adv", "blueberry", "sauna", "booster", "coupon3x", "coupon4x"]) {
+    const s = isolated(thu, { time: "00:05", followToday: true, hunt: key.startsWith("coupon") ? 2 : 0,
+      bag: { [key]: 2 }, expiry: { [key]: thu + "T02:00" } });
+    const changed = editInput(s, { dayEdits: { [thu]: { [key]: 1 } } });
+    assert.equal(auditPlan(changed).ledger[0].used[key], 1, key);
+    const later = reopen(changed, thu + "T02:10:00");
+    assert.equal(auditPlan(later).ledger[0].used[key], 0, key);
+    const restored = editInput(later, { dayEdits: {} });
+    assert.deepEqual(restored.editTimes, {});
+    assert.equal(auditPlan(editInput(restored, { dayEdits: changed.dayEdits })).ledger[0].used[key], 1, key);
+    const legacy = restoreFields({ ...changed, editTimes: undefined }, atKst(thu + "T02:10:00"));
+    assert.equal(auditPlan(legacy).ledger[0].used[key], 1, key);
+  }
+  const s = isolated(thu, { followToday: true, time: "01:40", bag: { adv: 1000, blueberry: 3 } });
+  const a = editInput(s, { dayEdits: { [thu]: { adv: 500 } } });
+  const b = editInput({ ...s, time: "01:55" }, { dayEdits: { [thu]: { blueberry: 0 } } });
+  const combined = mergeInputChanges(s, a, b, atKst(thu + "T02:10:00"));
+  assert.deepEqual(combined.editTimes, { adv: "01:40", blueberry: "01:55" });
+  const changed = auditPlan({ ...combined, level: 280, bag: { ...s.bag, adv: 300 } }).ledger[0];
+  assert.equal(changed.used.adv, 500);
+  assert.equal(changed.grants.find(g => g.key === "adv").count, 200);
+  const cleared = editInput(combined, { dayEdits: {} });
+  assert.deepEqual(mergeInputChanges(combined, combined, cleared, atKst(thu + "T02:11:00")).editTimes, {});
+});
+
+test("점검 4: 늦게 다시 열거나 여러 날 건너뛰어도 가방에서 버린 몫만 없어진다", () => {
+  const s = isolated(thu, { time: "23:56", followToday: true, bag: { blueberry: 1 }, dayEdits: { [thu]: { blueberry: 0 } } });
+  const expected = auditPlan(isolated(thu)).seasonEnd;
+  for (const later of [changeStart(s, thu, "23:58", true), reopen(s, thu + "T23:58:00"), reopen(s, "2027-01-01T00:01:00")]) {
+    assert.deepEqual(auditPlan(later).seasonEnd, expected);
+  }
+  const skipped = isolated(thu, { followToday: true, bag: { blueberry: 9 }, limitFarm: true, farmLimit: 3,
+    dayEdits: { [thu]: { blueberry: 2 }, "2027-01-01": { blueberry: 0 }, "2027-01-02": { blueberry: { count: 1, carry: true } } } });
+  assert.equal(reopen(skipped, "2027-01-03T00:01:00").bag.blueberry, 5);
+  const grants = isolated(thu, { followToday: true, firstSupply: 600, bag: { adv: 100 }, dayEdits: { [thu]: { adv: 100 } } });
+  assert.equal(reopen(grants, "2027-01-01T10:00:00").bag.adv, 100);
+  const carry = { ...s, dayEdits: { [thu]: { blueberry: { count: 0, carry: true } } } };
+  assert.equal(reopen(carry, "2027-01-01T00:01:00").bag.blueberry, 1);
+  for (const key of ["coupon3x", "coupon4x"]) for (const edit of [key, "hunt"]) {
+    const reduced = isolated(thu, { followToday: true, time: "22:40", hunt: 2, bag: { [key]: 2 }, dayEdits: { [thu]: { [edit]: 1 } } });
+    const direct = reopen(reduced, "2027-01-01T00:00:00");
+    const late = reopen(reopen(reduced, thu + "T23:55:00"), "2027-01-01T00:00:00");
+    assert.equal(late.bag[key], 1);
+    const row = auditPlan(reopen(reduced, thu + "T23:55:00")).ledger[0];
+    assert.equal(row.left.find(lot => lot.key === key).count, 1);
+    assert.equal(auditPlan(late).ledger[0].sources.hunt, auditPlan(direct).ledger[0].sources.hunt);
+  }
+});
+
+test("점검 5: 같은 주의 ×만 오늘로 넘기고 지정일과 목요일을 지킨다", () => {
+  for (const key of ["epicDungeon", "extremePark"]) {
+    const s = isolated(start, { followToday: true, epic: true, parkOn: true, weekPark: 5, dayEdits: { [start]: { [key]: 0 } } });
+    const next = reopen(s, tomorrow + "T00:01:00");
+    assert.equal(next.dayEdits[tomorrow][key], 0);
+    assert.equal(auditPlan(next).weeks[0].quantities[key], 0);
+    const moved = { ...s, dayEdits: { ...s.dayEdits, "2026-12-30": { [key]: 1 } } };
+    assert.deepEqual(changeStart(moved, tomorrow, "00:00", true).dayEdits, { "2026-12-30": { [key]: 1 } });
+    assert.deepEqual(changeStart(next, thu, "00:00", true).dayEdits, {});
+  }
+});
+
+test("점검 6: 초 단위 마감과 일반 날짜의 가방 기한을 구별한다", () => {
+  const actual = (date, time, patch) => reopen(isolated(date, { ...patch, followToday: true }), date + "T" + time);
+  const hunt = actual(lastDay, "23:30:01", { hunt: 1 });
+  assert.equal(hunt.time, "23:30");
+  assert.equal(auditPlan(hunt).ledger[0].quantities.hunt, 0);
+  assert.equal(auditPlan(changeStart(hunt, lastDay, "23:30")).ledger[0].quantities.hunt, 1);
+  assert.equal(auditPlan(actual(lastDay, "23:57:59", { bag: { blueberry: 1 } })).ledger[0].used.blueberry, 0);
+  assert.equal(auditPlan(actual(thu, "01:58:59", { bag: { booster: 1 } }), true).dec31.before02.used.booster, 0);
+  const p = actual("2027-01-21", "01:58:59", { bag: { piggyBank: 1 }, pigDaily: 1 });
+  assert.equal(auditPlan(p).ledger[0].used.piggyBank, 0);
+  const noon = actual(tomorrow, "11:59:00", { bag: { adv: 1000 }, expiry: { adv: tomorrow + "T12:00" } });
+  assert.equal(noon.time, "00:00");
+  assert.equal(needsClockRefresh(noon, atKst(tomorrow + "T11:59:30")), false);
+  assert.equal(needsClockRefresh(noon, atKst(tomorrow + "T12:00:00")), true);
+  const evening = reopen(noon, tomorrow + "T17:00:00");
+  assert.equal(auditPlan(evening).ledger[0].used.adv, 0);
+  assert.equal(auditPlan(changeStart(evening, tomorrow, "11:00")).ledger[0].used.adv, 1000);
+});
+
+test("점검 7: 전날 남은 가동·자폭과 일일 충전, 비축 상한 및 직접 이동", () => {
+  const s = isolated("2027-01-19", { followToday: true, hunt: 1, huntDone: true, kills: 10000,
+    dva: true, mechStages: 1, bomb: false, gauge: 10, progress: 20 });
+  const next = reopen(s, "2027-01-20T00:01:00");
+  assert.deepEqual([next.mechs, next.bombs, next.gauge, next.progress], [20, 2, 0, 0]);
+  assert.equal(auditPlan(next).ledger[0].quantities.dvaMech, 20);
+  const cap = reopen({ ...s, mechs: 49, bombs: 5 }, "2027-01-20T00:01:00");
+  assert.deepEqual([cap.mechs, cap.bombs], [50, 5]);
+  assert.equal(changeStart(s, "2027-01-20", "00:00").mechs, 10);
+  assert.equal(changeStart(next, s.date, "00:00", true).mechs, 10);
+  const used = reopen({ ...s, huntDone: false, bomb: true }, "2027-01-20T00:01:00");
+  assert.deepEqual([used.mechs, used.bombs], [10, 1]);
+  const off = isolated(thu, { followToday: true, time: "22:40", hunt: 1, kills: 10000, mechStages: 1, bomb: false });
+  const enabled = editInput(changeStart(off, thu, "23:40", true), { dva: true });
+  const live = changeStart(enabled, thu, "23:59", true, "23:59:30");
+  assert.equal(auditPlan(enabled).ledger[0].quantities.hunt, 0);
+  for (const restored of [changeStart(live, "2027-01-01", "00:00", true), reopen(live, "2027-01-01T00:00:00")]) {
+    assert.equal(restored.mechs, 20);
+    assert.equal(auditPlan(restored).ledger[0].quantities.dvaMech, 20);
+  }
+});
+
+test("점검 8: 보유분만 미리볼 때 이미 쓴 저금통과 몬스터 레벨을 유지하고 새로 얻지 않는다", () => {
+  for (const pigUsed of [0, 1, 3]) for (const monster of [0, 299]) {
+    const s = isolated("2027-01-21", { time: "00:10", pigDaily: 3, pigMode: "owned", pigUsed, monster, bag: { piggyBank: 3 } });
+    const preview = previewInventory(toEngine(s));
+    assert.deepEqual(preview.end, auditPlan(s).seasonEnd);
+    assert.equal(preview.usage[0]?.used.piggyBank ?? 0, monster ? 0 : 3 - pigUsed);
+  }
+  assert.deepEqual(previewInventory(toEngine(isolated(start, { pigDaily: 3 }))).usage, []);
+});
+
+test("점검 9: 보유분만 미리볼 때 현재 패스와 월드 효과만 유지한다", () => {
+  for (const pass of [0, 1, 2, 3]) for (const world of [false, true]) {
+    const s = isolated(lastDay, { level: 280, exp: 99.965, goal: 285, pass, world,
+      claimFree: 30, claimExp: 30, claimPremium: 30, bag: { booster: 1 } });
+    const preview = previewInventory(toEngine({ ...s, claimFree: 0, claimExp: 0, claimPremium: 0 }));
+    assert.deepEqual(preview.end, auditPlan(s).seasonEnd);
+    assert.deepEqual(preview.usage.flatMap(row => row.grants), []);
+  }
+});
 
 test("사냥 ×, 이미 한 일, 되살리기와 주간 완료는 절대 수량으로 한 번만 반영한다", () => {
   const before = simulate();
@@ -372,4 +579,12 @@ test("무료 경로의 보유 티켓은 일과 그대로와 같은 수 재입력
     assert.deepEqual(free.target, applied.target);
     assert.equal(free.target.date, "2027-02-04");
   }
+});
+
+test("시계만 흐르면 고친 것이 아니고, 직접 고른 시각이나 값이 바뀌면 고친 것이다", () => {
+  const s = { ...initialInput("2026-12-31"), time: "01:20", observed: "01:20:10" };
+  assert.equal(sameInput(s, editInput(s, { time: "01:21", observed: "01:21:05" })), true);
+  assert.equal(sameInput(s, editInput(s, { hunt: s.hunt + 1 })), false);
+  const fixed = { ...s, followToday: false, observed: "" };
+  assert.equal(sameInput(fixed, editInput(fixed, { time: "01:21" })), false);
 });

@@ -8,6 +8,8 @@ import {
 } from "../lib/challengers-exp-sources.mjs";
 import { editorExpPlan, parse, serialize } from "../lib/challengers-saved.mjs";
 import { itemConversionRequiredExperience as required, monsterParkRawForLevel } from "../lib/exp-tables.ts";
+import { recommendRewardOrder } from "../lib/challengers-exp-order.mjs";
+import { initialInput, toEngine } from "../app/challengers/exp-input.mjs";
 
 const start = "2026-12-27";
 const wed = "2027-03-17";
@@ -1021,4 +1023,24 @@ test("300에서 계산을 먼저 멈춰도 목표일 재고와 시즌 말에 이
   assert.equal(r.rewards.targetDay.left.find(l=>l.key==="piggyBank").count,2);
   assert.equal(r.rewards.expired.find(l=>l.key==="piggyBank").count,2);
   assert.equal(r.rewards.left.length,0);
+});
+
+test("보상 추천을 보관 설정 전체에 적용하면 목표일과 마감 원 경험치가 일치한다", () => {
+  const base = initialInput("2027-02-07");
+  const s = { ...base, followToday: false, level: 266, exp: 49.046, autoGoal: false, goal: 280, pass: 0, hunt: 8,
+    bag: { ...base.bag, blueberry: 2, adv: 6000, potion269: 1, potion279: 1, booster: 5 } };
+  for (const adv of [0, 290]) {
+    const current = { ...s, hold: { ...s.hold, adv } };
+    const order = recommendRewardOrder(toEngine(current));
+    assert.equal(order.status, "hold");
+    if (!adv) assert.equal(order.vsCurrent.daysSaved, 8);
+    const applied = { ...current, hold: { ...base.hold, ...order.holdUntil } };
+    assert.equal(applied.hold.adv, 0);
+    const plan = planExp(toEngine(applied));
+    assert.equal(plan.target.date, order.recommendation.targetDate);
+    assert.equal(plan.seasonEnd.level, order.recommendation.seasonEnd.level);
+    assert.equal(plan.seasonEnd.exp, order.recommendation.seasonEnd.exp);
+    assert.equal(plan.seasonEnd.percent, order.recommendation.seasonEnd.percent);
+    assert.equal(plan.maplePoints.toTarget, order.recommendation.maplePoints.toTarget);
+  }
 });

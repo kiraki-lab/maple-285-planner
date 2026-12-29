@@ -6,6 +6,7 @@ import { ITEMS, PASSES, PASS_NAMES, itemSource, passLevel, withItem } from "./ex
 import { atLevel, due, fmt, md, names, pct, plus, point, quantity, timingRows, unitValues } from "./exp-model.mjs";
 import { EditableNumber, Group, Icon, Note, Open, Pair, Picture, usePlanner } from "./exp-ui";
 import { Leftovers } from "./exp-weeks";
+import { RewardOrder } from "./exp-order";
 
 const short = { blueberry: "농장", adv: "상급", sauna: "사우나", coupon4x: "4배", booster: "부스터", potion269: "269 비약", potion279: "279 비약" };
 function Reward({ bundle }) {
@@ -137,6 +138,7 @@ export function Rewards() {
   const { s, input, edit } = usePlanner();
   const inventory = useMemo(() => previewInventory(input), [input]);
   return <div className="columns"><div className="stack">
+    <RewardOrder />
     <section className="panel pad" id="inventoryPanel">
       <Group title="직접 넣는 보유량"><button className="btn" onClick={() => edit({ bag: Object.fromEntries(ITEMS.map(k => [k, 0])) })}>보유량 비우기</button></Group>
       <p className="subtitle">이미 받은 물품 중 지금 가방에 남은 수량입니다. 같은 물품의 기한도 바꿀 수 있습니다.</p>

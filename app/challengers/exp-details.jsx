@@ -67,7 +67,7 @@ function DecemberSummary({ data, title, early }) {
     ["일과", data.activitySeconds, "#369287"], ["사냥", n.hunt * 1800, "#61449b"],
     ["저금통", (n.piggyBank || 0) * 100, "#d08724"],
     ["부스터·결정", ((n.booster || 0) + (n.frozenCrystal || 0) + (n.frigidCrystal || 0)) * 100, "#8c92b5"],
-    ["사우나", (n.sauna || 0) * 1800 + (n.saunaBought || 0) * 5, "#66a4d4"],
+    ["사우나", (data.saunaSeconds ?? (n.sauna || 0) * 1800) + (n.saunaBought || 0) * 5, "#66a4d4"],
     ["함박눈", (n.desertSnow || 0) * 5, "#489488"],
   ].filter(([, t]) => t > 0);
   return <>

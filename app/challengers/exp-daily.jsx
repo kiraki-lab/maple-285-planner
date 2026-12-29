@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { carryItems, dailyLimits, editCount, setDayEdit, weeklyItems } from "../../lib/challengers-exp-edits.mjs";
 import { PIGGY_BANK } from "../../lib/challengers-exp-sources.mjs";
 import { weekOf } from "../../lib/challengers-calendar.mjs";
+import { editInput, todayInput } from "./exp-input.mjs";
 import { displayedGains, md, mp, names, plus, point, quantity, tryPlan, weekDay } from "./exp-model.mjs";
 import { togglePatch } from "./exp-routine";
 import { Icon, Open, Picture, usePlanner } from "./exp-ui";
@@ -59,7 +60,9 @@ function AmountEditor({ day, source, save, close, pair }) {
     const value = fewer && carry ? { count: n, carry: true } : n;
     const edits = setDayEdit(s.dayEdits, day.date, source, value);
     // 만료 시각, 사냥 외 활동 예약 및 285 도달을 실제 엔진에서 확인한다.
-    const row = tryPlan({ ...s, dayEdits: edits }).ledger.find(d => d.date === day.date);
+    const today = todayInput();
+    const clock = s.followToday && s.date === today.date ? { time: today.time, observed: today.observed ?? "" } : {};
+    const row = tryPlan(editInput(s, { ...clock, dayEdits: edits })).ledger.find(d => d.date === day.date);
     if (n && (!row || amount(row, source) !== n)) {
       setError(source === "extremePark" ? "이날까지 몬스터파크 5판을 마쳐야 합니다." :
         "이날 가능한 수량은 " + quantity(source, row ? amount(row, source) : 0) + "입니다. 남은 시간과 사용 조건을 확인해 주세요.");
@@ -105,12 +108,13 @@ export function DailyRow({ day }) {
   const addable = order.filter(key => dailyLimits[key] && !amount(day, key) && !removed.includes(key) &&
     !(key === "piggyBank" && date > PIGGY_BANK.acquireThrough));
   function save(key, value) {
-    if (value === 0) savedAmounts.current[key] = row[key];
+    if (value === 0) savedAmounts.current[key] = { value: row[key], time: s.editTimes?.[key] };
     // 시작일 몬파의 원래 계획은 이후 일과나 비용 경로가 바뀌어도 그대로 둔다.
     const stored = first && key === "park" && typeof value === "number" ?
       { count: value, planned: row.park?.planned ?? s.donePark + amount(day, key) } : value;
     const dayEdits = setDayEdit(s.dayEdits, date, key, stored);
-    edit({ dayEdits });
+    const restore = first && value !== undefined && value !== 0 && editCount(row[key]) === 0 && savedAmounts.current[key];
+    edit(restore ? { dayEdits, editTimes: { ...s.editTimes, [key]: restore.time } } : { dayEdits });
     setEditor("");
     setNotice({ key, dayEdits, removed: value === 0, reset: value === undefined });
     requestAnimationFrame(() => {
@@ -176,7 +180,7 @@ export function DailyRow({ day }) {
           </div>;
         })}
         {removed.map((key, i) => <button type="button" key={key} style={lineOrder(present.length + i)} className="removedChip" aria-label={label(key) + " 되살리기"}
-          onClick={() => save(key, editCount(row[key]) === 0 ? savedAmounts.current[key] : undefined)}><Picture source={key} size={16} /><span>{labels[key]}</span>{" "}
+          onClick={() => save(key, editCount(row[key]) === 0 ? savedAmounts.current[key]?.value : undefined)}><Picture source={key} size={16} /><span>{labels[key]}</span>{" "}
           <b>{editCount(row[key]) > 0 ? "조건 미충족 · 자동으로" : row[key]?.carry ? "이월 취소" : "되살리기"}</b></button>)}
         <button type="button" className="addWork" style={lineOrder(present.length + removed.length)} aria-label={md(date) + " 넣기"} aria-expanded={editor === "add"}
           onClick={() => pick("add")}>＋ 넣기</button>
