@@ -250,7 +250,7 @@ function Pass({ progress }) {
   return <>
     <div className="form"><Select name="pass" label="사용할 패스" options={PASS_NAMES.map((v, i) => [i, v])} />
       <Field type="date" name="paidOn" label="유료 줄 구매일" min={s.date} max={MISSION_END} /></div>
-    <Note>{weekOf(s.date)}주차 기본 {passLevel(s.date)}단계 · 목요일에 5단계씩 열립니다. 늦게 구매해도 쌓아 둔 단계까지 한꺼번에 받습니다.</Note>
+    <Note>{weekOf(s.date)}주차 기본 {passLevel(s.date)}단계 · 주간 미션을 모두 채운다고 보고 목요일에 5단계를 한꺼번에 넣습니다. 실제로는 미션을 채운 날 열립니다. 늦게 구매해도 쌓아 둔 단계까지 한꺼번에 받습니다.</Note>
     <h3>이미 받은 마지막 단계</h3>
     <div className="form">{claimFields.map((key, i) => <Field key={key} name={key} label={PASS_NAMES[i + 1] + " 줄 수령"} onChange={edited} />)}</div>
     <p className="helper">처음 사는 줄은 0으로 둡니다. 이미 받은 물품 중 남은 수량만 「보상 쓰는 때」에 넣으세요.</p>
@@ -347,7 +347,7 @@ function ItemForm({ item }) {
       <div className="form"><Field name="farmMinutes" label="농장 한 장 소요 (분)" /><Field name="farmLimit" label="하루 최대 사용 장수" /></div>
     </>}
     {item === "adv" && <details className="block" open={s.level >= 291}><summary>291 이상 레벨별 경험치</summary>
-      <p className="helper">교환권 한 장으로 실제 받은 경험치를 입력하세요. 0인 레벨에서는 교환을 멈춥니다.</p>
+      <p className="helper">0으로 두면 게임 기본값으로 계산합니다. 실제 받은 양이 다를 때만 그 레벨에 적으세요.</p>
       <div className="form advRates">{RATES.map(lv => <Field key={lv} name={"advRates." + lv} label={"Lv." + lv + " 한 장 EXP"} />)}</div>
     </details>}
     <p className="helper gap8">보유분의 기한은 한 종류에 하나씩 지정됩니다. 기한이 다르면 가장 이른 시각을 적으세요.</p>

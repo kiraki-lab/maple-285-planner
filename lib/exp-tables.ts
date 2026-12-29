@@ -24,7 +24,8 @@ export const blueberryRawForLevel = (level: number) =>
   BLUEBERRY_MOBS * (MOB_BASE_EXP as Record<number, number>)[Math.min(level, 284)];
 
 // 하루1소재 12/17 배포본 3tf0xb6d29n8v.js의 l (VIP 사우나 1시간). 공지 819의 약 2.2배를 곱하지 않고 정수 원표를 쓴다.
-// 상급 EXP 1장은 10/25 배포본 22q2t3v1bf7hj.js의 c.
+// 상급 EXP 1장은 10/25 배포본 22q2t3v1bf7hj.js의 c. 291~299는 공지 818의 증가분이 반영된 12/17 이후 배포본.
+// 260~299 전부 몬스터 기본 경험치 × 225를 천 단위로 올림한 값과 같다.
 const EXACT_ITEM_RAW: Record<number, { sauna: number; adv: number }> = {
   260: { sauna: 347_507_845_400, adv: 388_229_000 },
   261: { sauna: 352_508_406_000, adv: 393_816_000 },
@@ -57,15 +58,15 @@ const EXACT_ITEM_RAW: Record<number, { sauna: number; adv: number }> = {
   288: { sauna: 849_409_736_400, adv: 948_944_000 },
   289: { sauna: 859_069_484_600, adv: 959_736_000 },
   290: { sauna: 965_374_245_200, adv: 1_078_497_000 },
-  291: { sauna: 976_188_216_800, adv: 1_078_497_000 },
-  292: { sauna: 988_433_336_800, adv: 1_078_497_000 },
-  293: { sauna: 1_000_751_967_800, adv: 1_078_497_000 },
-  294: { sauna: 1_011_731_087_400, adv: 1_078_497_000 },
-  295: { sauna: 1_136_544_508_000, adv: 1_078_497_000 },
-  296: { sauna: 1_150_386_327_200, adv: 1_078_497_000 },
-  297: { sauna: 1_164_309_512_000, adv: 1_078_497_000 },
-  298: { sauna: 1_176_709_710_000, adv: 1_078_497_000 },
-  299: { sauna: 1_190_714_260_400, adv: 1_078_497_000 },
+  291: { sauna: 976_188_216_800, adv: 1_090_578_000 },
+  292: { sauna: 988_433_336_800, adv: 1_104_258_000 },
+  293: { sauna: 1_000_751_967_800, adv: 1_118_020_000 },
+  294: { sauna: 1_011_731_087_400, adv: 1_130_286_000 },
+  295: { sauna: 1_136_544_508_000, adv: 1_269_725_000 },
+  296: { sauna: 1_150_386_327_200, adv: 1_285_189_000 },
+  297: { sauna: 1_164_309_512_000, adv: 1_300_743_000 },
+  298: { sauna: 1_176_709_710_000, adv: 1_314_597_000 },
+  299: { sauna: 1_190_714_260_400, adv: 1_330_242_000 },
 };
 
 const blueberryAndSaunaPercent = (level: number, required: number) => ({
@@ -111,11 +112,12 @@ export const REQUIRED_EXP: Record<number, bigint> = {
   294: 430_892_639_851_830n,
   295: 870_403_132_500_696n,
   // 정본: 하루1소재 22q2t3v1bf7hj.js eo (대표 결정 2026-10-25).
-  // 297~299는 기존 메이플 AI 정수보다 1/5/7 EXP 작지만 실측 예외 3건에 해당하지 않아 정본 값을 따른다.
+  // 297~299는 하루1소재 12/17 이후 배포본. 앞 레벨 × 1.1의 소수 버림과 1 단위까지 같다.
+  // 299는 본섭 공지 818 “299레벨의 레벨업 필요 경험치가 감소합니다.”로 298의 1.5배에서 1.1배가 됐다.
   296: 957_443_445_750_765n,
-  297: 1_053_187_790_325_840n,
-  298: 1_158_506_569_358_420n,
-  299: 1_737_759_854_037_630n,
+  297: 1_053_187_790_325_841n,
+  298: 1_158_506_569_358_425n,
+  299: 1_274_357_226_294_267n,
 };
 const GRANDIS_DAILY_BASE = 129_794_096_544;
 const GRANDIS_DAILY_CARCION = 45_635_222_880;
@@ -215,19 +217,19 @@ efficiency[290] = {
   mech: 2.2359,
 };
 export const POST_290_EFFICIENCY_RAW: Record<number, { sauna: number; adv100: number; blue: number; mech: number; epic: number; extreme: number; monsterParkPerRun: number }> = {
-  291: { sauna: EXACT_ITEM_RAW[291].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(291), mech: 6_653_978_073_600, epic: 2_198_700_000_000, extreme: 1_236_000_000_000, monsterParkPerRun: 218_575_316_000 },
-  292: { sauna: EXACT_ITEM_RAW[292].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(292), mech: 6_737_444_313_600, epic: 2_226_300_000_000, extreme: 1_251_400_000_000, monsterParkPerRun: 218_575_316_000 },
-  293: { sauna: EXACT_ITEM_RAW[293].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(293), mech: 6_821_411_625_600, epic: 2_254_200_000_000, extreme: 1_267_200_000_000, monsterParkPerRun: 218_575_316_000 },
-  294: { sauna: EXACT_ITEM_RAW[294].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(294), mech: 6_896_248_444_800, epic: 2_278_800_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 218_575_316_000 },
-  295: { sauna: EXACT_ITEM_RAW[295].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(295), mech: 7_747_012_416_000, epic: 2_559_900_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  291: { sauna: EXACT_ITEM_RAW[291].sauna, adv100: EXACT_ITEM_RAW[291].adv * 100, blue: blueberryRawForLevel(291), mech: 6_653_978_073_600, epic: 2_198_700_000_000, extreme: 1_236_000_000_000, monsterParkPerRun: 218_575_316_000 },
+  292: { sauna: EXACT_ITEM_RAW[292].sauna, adv100: EXACT_ITEM_RAW[292].adv * 100, blue: blueberryRawForLevel(292), mech: 6_737_444_313_600, epic: 2_226_300_000_000, extreme: 1_251_400_000_000, monsterParkPerRun: 218_575_316_000 },
+  293: { sauna: EXACT_ITEM_RAW[293].sauna, adv100: EXACT_ITEM_RAW[293].adv * 100, blue: blueberryRawForLevel(293), mech: 6_821_411_625_600, epic: 2_254_200_000_000, extreme: 1_267_200_000_000, monsterParkPerRun: 218_575_316_000 },
+  294: { sauna: EXACT_ITEM_RAW[294].sauna, adv100: EXACT_ITEM_RAW[294].adv * 100, blue: blueberryRawForLevel(294), mech: 6_896_248_444_800, epic: 2_278_800_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 218_575_316_000 },
+  295: { sauna: EXACT_ITEM_RAW[295].sauna, adv100: EXACT_ITEM_RAW[295].adv * 100, blue: blueberryRawForLevel(295), mech: 7_747_012_416_000, epic: 2_559_900_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
   // 296~299: https://haru1sojae.kr/_next/static/chunks/3pbsp2-ukxvfz.js (2026-10-10)
   // adv100=c×100, mech=eY, epic=b.stage0, monsterParkPerRun=d.Geardrak.
   // 익몬 정수 원본은 공개 청크에서 찾지 못했다. 기존 295 정수값을 유지하며 메이플로드 각 레벨 API의
   // 주간 익몬 % 0.1338/0.1216/0.1106/0.0737와 소수 넷째 자리까지 일치함을 별도로 확인했다.
-  296: { sauna: EXACT_ITEM_RAW[296].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(296), mech: 7_841_362_214_400, epic: 2_591_100_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  297: { sauna: EXACT_ITEM_RAW[297].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(297), mech: 7_936_266_624_000, epic: 2_622_300_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  298: { sauna: EXACT_ITEM_RAW[298].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(298), mech: 8_020_789_920_000, epic: 2_650_500_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
-  299: { sauna: EXACT_ITEM_RAW[299].sauna, adv100: 107_849_700_000, blue: blueberryRawForLevel(299), mech: 8_116_248_940_800, epic: 2_682_000_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  296: { sauna: EXACT_ITEM_RAW[296].sauna, adv100: EXACT_ITEM_RAW[296].adv * 100, blue: blueberryRawForLevel(296), mech: 7_841_362_214_400, epic: 2_591_100_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  297: { sauna: EXACT_ITEM_RAW[297].sauna, adv100: EXACT_ITEM_RAW[297].adv * 100, blue: blueberryRawForLevel(297), mech: 7_936_266_624_000, epic: 2_622_300_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  298: { sauna: EXACT_ITEM_RAW[298].sauna, adv100: EXACT_ITEM_RAW[298].adv * 100, blue: blueberryRawForLevel(298), mech: 8_020_789_920_000, epic: 2_650_500_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
+  299: { sauna: EXACT_ITEM_RAW[299].sauna, adv100: EXACT_ITEM_RAW[299].adv * 100, blue: blueberryRawForLevel(299), mech: 8_116_248_940_800, epic: 2_682_000_000_000, extreme: 1_281_100_000_000, monsterParkPerRun: 316_934_208_200 },
 };
 Object.entries(POST_290_EFFICIENCY_RAW).forEach(([levelValue, raw]) => {
   const level = Number(levelValue);

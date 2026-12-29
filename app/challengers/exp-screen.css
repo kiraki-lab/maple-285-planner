@@ -927,7 +927,7 @@ padding:6px 7px;width:100%;min-width:0;justify-content:stretch;text-align:left}
 .orderWhen>span{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap}
 .orderValue{grid-area:2/2/3/4;color:var(--muted);font-size:13px;font-weight:550}
 .orderList details>p{margin:0 0 12px 35px;font-size:13px}
-.orderConflict,.orderMissing{margin-top:12px;font-size:14px;line-height:1.7}
+.orderConflict{margin-top:12px;font-size:14px;line-height:1.7}
 .rewardOrder .orderApply{width:100%;margin-top:10px;min-height:42px;font-size:14px}
 }
 @media(max-width:600px){.exp-screen{

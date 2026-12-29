@@ -92,7 +92,7 @@ export function unitValues(s, level = s.level) {
     piggyBank: Math.abs(monster - level) > PIGGY_BANK.fieldRange ? 0 : piggyBankRaw(monster),
     dvaMech: dvaStageUnit(level) * (s.mechStages ? s.mechStages * DVA_UNITS_PER_STAGE : DVA_UNITS_PER_MECH),
     dvaBomb: dvaStageUnit(level) * DVA_UNITS_PER_STAGE * DVA_HUNT.bombStages,
-    blueberry: blueberryRawForLevel(level), adv: level < 291 ? itemRaw("adv", level) : s.advRates[level] || null,
+    blueberry: blueberryRawForLevel(level), adv: s.advRates[level] || itemRaw("adv", level),
     sauna: itemRaw("sauna", level) / 2, saunaBought: itemRaw("sauna", level),
     potion269: itemRaw("potion269", level), potion279: itemRaw("potion279", level),
     hyperPotion284: required(284), booster: fieldRaw("booster", level, field),

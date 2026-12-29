@@ -40,7 +40,7 @@ function ResultDetails({ average }) {
     {!target.date && <>
       <h3>목표까지 남은 양</h3>
       <Pair label="직접 더 얻을 경험치">{raw(shortfall.missingExp)}</Pair>
-      <Pair label="상급만 추가한다면">{shortfall.advCount == null ? <Open id="item:adv">장당 경험치 입력</Open> : fmt(shortfall.advCount) + "장"}</Pair>
+      <Pair label="상급만 추가한다면">{fmt(shortfall.advCount) + "장"}</Pair>
       {seasonEnd.level > s.level && <button className="softBtn gap8" onClick={() => edit({ goal: seasonEnd.level, autoGoal: false })}>
         닿는 레벨로 맞추기 · Lv.{seasonEnd.level}</button>}
     </>}

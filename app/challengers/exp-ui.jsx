@@ -14,7 +14,7 @@ export function Icon({ name, size = 17 }) {
 }
 
 const experience = {
-  whiteArcus: "attendance", grandis: "grandis", hunt: "hunting", extremePark: "extreme-park", warmup: "growth-mission",
+  whiteArcus: "climate-observation", piggyBank: "golden-piggy-bank", pass: "challengers-pass", grandis: "grandis", hunt: "hunting", extremePark: "extreme-park", warmup: "growth-mission",
 };
 const efficiency = {
   blueberry: "blueberry", adv: "adv-exp-coupon", coupon: "exp-4x-coupon", coupon4x: "exp-4x-coupon",
@@ -22,8 +22,8 @@ const efficiency = {
   hyperPotion: "growth-potion-279", sauna: "vip-sauna", saunaBought: "vip-sauna", booster: "vip-booster", supply: "sol-erda-fragment",
 };
 const art = {
-  piggyBank: ["gold", "coin"], dvaHunt: ["dva", "heart"], dvaMech: ["dva", "heart"], dvaBomb: ["bomb", "bolt"],
-  pass: ["pass", "pass"], snowRush: ["snow", "snow"], desertSnow: ["snow", "snow"],
+  dvaHunt: ["dva", "heart"], dvaMech: ["dva", "heart"], dvaBomb: ["bomb", "bolt"],
+  snowRush: ["snow", "snow"], desertSnow: ["snow", "snow"],
   frozenCrystal: ["frozen", "snow"], frigidCrystal: ["frigid", "snow"], steamEngine: ["steam", "fire"],
 };
 export function Picture({ source, size = 30 }) {

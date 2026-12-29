@@ -35,7 +35,7 @@ import {
   stepRewardRawForLevel,
   stepRewardRawForTarget,
 } from "../lib/main-planner.mjs";
-import { createMainContext } from "../lib/exp-tables.ts";
+import { createMainContext } from "./before-818-context.mjs";
 import { MOB_BASE_EXP, PERSONAL_BOSS_TABLE } from "../lib/personal-data.mjs";
 import { ownedRewardInventory } from "../lib/owned-rewards.mjs";
 
