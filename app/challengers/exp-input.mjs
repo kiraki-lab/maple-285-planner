@@ -3,10 +3,10 @@ import { DVA_HUNT_END, MISSION_START, MISSION_END, WEEKLY } from "../../lib/chal
 import { kstTime, kstToday, SAVED_INPUT_KEY } from "../../lib/challengers-saved.mjs";
 import { expUnits } from "../../lib/challengers-score.mjs";
 import {
-  COUNTDOWN_END, CRYSTAL_END, DRINK_END, PIGGY_BANK, WARMUP_REWARDS, WINTER_END, snowWeekOf,
+  COUNTDOWN_END, CRYSTAL_END, DRINK_END, DVA_HUNT, PIGGY_BANK, WARMUP_REWARDS, WINTER_END, snowWeekOf,
 } from "../../lib/challengers-exp-sources.mjs";
-import { cleanDayEdits } from "../../lib/challengers-exp-edits.mjs";
-import { seasonInput } from "../../lib/challengers-exp-plan.mjs";
+import { advanceEdits, cleanDayEdits } from "../../lib/challengers-exp-edits.mjs";
+import { elapsedPlan, seasonInput } from "../../lib/challengers-exp-plan.mjs";
 
 export const STORAGE_KEY = "maple-challengers-s5-exp-v2";
 export const EXAMPLE_DATE = "2026-12-27";
@@ -65,6 +65,14 @@ export const measuredRate = s => s.measuredBasis < 0 ? s.measured :
   s.measured * (100 + baseBonus(s)) / (100 + s.measuredBasis);
 export function editInput(s, patch) {
   const next = { ...s, ...patch };
+  if (patch.dayEdits && !patch.editTimes) next.editTimes = timesFor(next, s);
+  // 자동 새로 고침은 changeStart만 거친다. 사용자가 계획을 바꿨다면
+  // 새 일과를 변경 전 시각부터 소급 적용하지 않는다.
+  if (s.planTime && Object.keys(patch).some(key =>
+    !["time", "observed", "planTime"].includes(key) && JSON.stringify(next[key]) !== JSON.stringify(s[key]))) {
+    next.planTime = "";
+  }
+  if (patch.bag && patch.bag.sauna !== s.bag.sauna && !Object.hasOwn(patch, "chargedOwned")) next.chargedOwned = false;
   if (!next.measured) next.measuredBasis = -1;
   else if (next.measured === s.measured && s.measuredBasis < 0 && baseBonus(s) !== baseBonus(next)) {
     next.measuredBasis = baseBonus(s);
@@ -86,11 +94,12 @@ const dayFields = {
   attendedWeek: 0, attendedToday: false, buyAttend: 0, snowDone: false,
   opened: 0, logins: 0, weekKills: 0, loginDone: false, bossMissions: 0, buyPass: 0,
   firstSupply: 0, firstSauna: 0, adjustSauna: false,
+  saunaTicks: 0, chargedOwned: false, planTime: "",
 };
 
 export function initialInput(date = EXAMPLE_DATE) {
   return {
-    dayEdits: {}, level: 274, exp: 40, expSet: false, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
+    dayEdits: {}, editTimes: {}, observed: "", level: 274, exp: 40, expSet: false, goal: 280, autoGoal: true, date, time: "00:00", followToday: true,
     burning: true, world: true, hyper: "auto", after285: true,
     hunt: 1, lastHunt: 1, lastPass: 1, kills: 9600, measured: 0, measuredBasis: -1, extra: 0, buff: 0, accumulation: 0, ring: 0, pendant: false, field: 0,
     coupon: true, parkOn: true, park: 2, sunday: 2, freeOnly: true, tickets: 0, special: sundayParkDays(date), specialAuto: true, specialPct: SUNDAY_PARK.pct,
@@ -119,11 +128,60 @@ const timedDays = new Set([
 export function todayInput(now = Date.now()) {
   const day = kstToday(now);
   const date = day < MISSION_START ? MISSION_START : day > MISSION_END ? MISSION_END : day;
-  return { date, time: date === day && timedDays.has(date) ? kstTime(now).slice(0, 5) : "00:00" };
+  const exact = date === day ? kstTime(now) : "00:00:00";
+  const time = timedDays.has(date) ? exact.slice(0, 5) : "00:00";
+  return exact === time + ":00" ? { date, time } : { date, time, observed: exact };
 }
 
-export function changeStart(s, date, time, followToday = false) {
-  if (s.date === date) return { ...s, time, followToday };
+const precise = value => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value);
+const asOf = s => (s.followToday && s.observed) || s.time;
+// 평소에는 활동 시간을 자정부터 계산한다. 보유분의 유효 여부가 바뀔 때만 갱신한다.
+export function needsClockRefresh(s, today) {
+  if (!s.followToday) return false;
+  if (s.date !== today.date || s.time !== today.time) return true;
+  const next = today.observed || today.time;
+  if (timedDays.has(s.date)) return asOf(s) !== next;
+  const due = time => s.date + "T" + time.slice(0, 5);
+  return ITEMS.some(key => s.bag[key] && (s.expiry[key] <= due(asOf(s))) !== (s.expiry[key] <= due(next)));
+}
+// 시계만 흐른 차이는 고친 것으로 보지 않는다. 되돌리기 기록을 빈 칸으로 채우지 않게 한다.
+export const sameInput = (a, b) => {
+  const plain = s => JSON.stringify({ ...s, time: s.followToday ? "" : s.time, observed: "", planTime: "" });
+  return plain(a) === plain(b);
+};
+// 시작일 한 줄만 시각이 필요하다. null은 시각이 없는 옛 저장이다.
+function timesFor(s, previous = s, restoring = false) {
+  const row = s.dayEdits?.[s.date] ?? {};
+  return fromKeys(Object.keys(row), key => {
+    const time = previous.editTimes?.[key];
+    if (restoring) return precise(time) ? time : null;
+    const unchanged = JSON.stringify(previous.dayEdits?.[s.date]?.[key]) === JSON.stringify(row[key]);
+    return unchanged && (time === null || precise(time)) ? time : asOf(s);
+  });
+}
+
+export function changeStart(s, date, time, followToday = false, observed = "") {
+  if (s.date === date) {
+    // 자동 갱신은 지금 남은 시간만 바꾼다. 전날 계획을 정산할 때 쓸 시각은 유지한다.
+    const planTime = followToday && s.followToday ? s.planTime || asOf(s) : "";
+    return { ...s, editTimes: timesFor(s), time, observed, planTime, followToday };
+  }
+  const forward = followToday && s.followToday && date > s.date;
+  const dayEdits = forward ? advanceEdits(s.dayEdits, date) : cleanDayEdits(s.dayEdits, date);
+  const bag = { ...s.bag };
+  const refill = {};
+  const activeDva = s.dva && date <= DVA_HUNT_END;
+  if (forward) {
+    const basis = s.planTime ? { ...s, observed: s.planTime, editTimes: timesFor(s),
+      time: timedDays.has(s.date) ? s.planTime.slice(0, 5) : "00:00" } : s;
+    const { discarded, dva, saunaTicks, chargedOwned } = elapsedPlan(toEngine(basis), addDays(date, -1));
+    Object.assign(refill, { saunaTicks, chargedOwned });
+    for (const [key, n] of Object.entries(discarded)) bag[key] = Math.max(0, bag[key] - n);
+    if (activeDva && dva) {
+      refill.mechs = Math.min(DVA_HUNT.mechStorage, dva.mechsLeft + DVA_HUNT.mechsPerDay);
+      refill.bombs = Math.min(DVA_HUNT.bombStorage, Math.floor(dva.bombsLeft) + DVA_HUNT.bombsPerDay);
+    }
+  }
   const claim = priorPass(date), before = priorPass(s.date), all = passLevel(s.date);
   // 열린 단계를 모두 받아 온 줄만 다음 단계도 받은 것으로 넘긴다. 덜 받은 줄은 그대로 둔다.
   const moved = n => n === before || n >= all ? claim : Math.min(n, claim);
@@ -131,7 +189,8 @@ export function changeStart(s, date, time, followToday = false) {
   const keep = sameWeek ? ["weekPark", "questDone", "epicDone", "attendedWeek", "opened", "logins", "weekKills", "bossMissions"] : [];
   if (followToday && date > s.date && snowWeekOf(date) === snowWeekOf(s.date)) keep.push("snowDone");
   return {
-    ...s, ...dayFields, dayEdits: cleanDayEdits(s.dayEdits, date), ...fromKeys(keep, k => s[k]), date, time, followToday,
+    ...s, ...dayFields, ...refill, dayEdits, bag, editTimes: fromKeys(Object.keys(dayEdits[date] ?? {}), () => "00:00"),
+    ...fromKeys(keep, k => s[k]), date, time, observed, followToday,
     paidOn: s.paidOn === s.date || s.paidOn < date ? date : s.paidOn,
     special: s.specialAuto ? sundayParkDays(date) : s.special.filter(day => day >= date),
     ...(s.late ? {} : { passLevel: passLevel(date), claimFree: moved(s.claimFree),
@@ -162,6 +221,7 @@ export function withItem(s, key, count) {
 
 // Only known, bounded input fields cross the storage boundary. No computed HTML or results are restored.
 const ranges = {
+  saunaTicks: [0, 359],
   level: [260, 299], goal: [260, 300], exp: [0, 99.999, .001],
   hunt: [0, 48], lastHunt: [1, 48], lastPass: [1, 3], kills: [1, 50000], measured: [0, 100, .001], extra: [0, 1000, .1],
   buff: [0, 70], accumulation: [0, 20], ring: [0, 15], field: [0, 100, 10],
@@ -215,6 +275,9 @@ export function restoreFields(data, today) {
   // 예전 저장값도 유효한 경험치만 직접 적은 값으로 본다. 복구한 예시 40%는 제외한다.
   result.expSet = validFieldNumber("exp", data.exp) && data.expSet !== false;
   if (clock(data.time)) result.time = data.time;
+  result.editTimes = timesFor(result, data, true);
+  if (result.followToday && precise(data.observed)) result.observed = data.observed;
+  if (result.followToday && precise(data.planTime)) result.planTime = data.planTime;
   if (seasonDate(data.paidOn)) result.paidOn = data.paidOn < result.date ? result.date : data.paidOn;
   if (dayNumber(data.prevDate) !== null && data.prevDate >= "2026-01-01" && data.prevDate <= MISSION_END) result.prevDate = data.prevDate;
   const selected = (list, allow) => [...new Set(Array.isArray(list) ? list.filter(allow) : [])];
@@ -252,7 +315,7 @@ export function restoreFields(data, today) {
   for (const k of ["claimFree", "claimExp", "claimPremium"]) result[k] = Math.min(result[k], maxClaim(result));
   result.buyPass = Math.min(result.buyPass, maxPassBuy(result));
   result.buyAttend = Math.min(result.buyAttend, maxAttendBuy(result));
-  return alignGoal(result.followToday ? changeStart(result, today.date, today.time, true) : result);
+  return alignGoal(result.followToday ? changeStart(result, today.date, today.time, true, today.observed) : result);
 }
 
 function legacyFields(old, today) {
@@ -296,13 +359,13 @@ export function readInput(storage, today = todayInput()) {
   const current = decode(raw);
   if (Object.keys(current).length) return restoreFields(current, today);
   const previous = storage.getItem(SAVED_INPUT_KEY);
-  if (raw == null && previous == null) return { ...initialInput(today.date), time: today.time };
+  if (raw == null && previous == null) return { ...initialInput(today.date), ...today };
   const old = decode(previous);
   return restoreFields(legacyFields(old, today), today);
 }
 
 export function writeInput(storage, value) {
-  storage.setItem(STORAGE_KEY, JSON.stringify(value));
+  storage.setItem(STORAGE_KEY, JSON.stringify({ ...value, editTimes: timesFor(value) }));
 }
 
 // 같은 입력을 열어 둔 두 탭에서 각각 고친 칸을 모은다. 일요일 날짜처럼 한 목록은 통째로 고른다.
@@ -314,7 +377,9 @@ export function mergeInputChanges(base, first, last, today = todayInput()) {
     if (b && typeof b === "object") return fromKeys(Object.keys(b), key => merge(before[key], a[key], b[key]));
     return b;
   }
-  const next = { ...merge({ ...base, dayEdits: null }, { ...first, dayEdits: null }, { ...last, dayEdits: null }) };
+  const withoutEdits = s => ({ ...s, dayEdits: null, editTimes: null });
+  const next = merge(withoutEdits(base), withoutEdits(first), withoutEdits(last));
+  next.editTimes = {};
   // 날짜별 수정은 고정된 필드 목록이 아니므로 양쪽에서 새로 만든 날짜와 삭제도 병합한다.
   const dates = new Set([base, first, last].flatMap(x => Object.keys(x.dayEdits ?? {})));
   next.dayEdits = {};
@@ -323,8 +388,14 @@ export function mergeInputChanges(base, first, last, today = todayInput()) {
     const row = {};
     for (const key of new Set(rows.flatMap(x => Object.keys(x)))) {
       const [old, a, b] = rows.map(x => x[key]);
-      const value = JSON.stringify(b) === JSON.stringify(old) ? a : b;
-      if (value !== undefined) row[key] = value;
+      const unchanged = JSON.stringify(b) === JSON.stringify(old) &&
+        (date !== next.date || last.editTimes?.[key] === base.editTimes?.[key]);
+      const value = unchanged ? a : b;
+      if (value !== undefined) {
+        row[key] = value;
+        const owner = unchanged ? first : last;
+        if (date === next.date && date === owner.date) next.editTimes[key] = timesFor(owner)[key];
+      }
     }
     if (Object.keys(row).length) next.dayEdits[date] = row;
   }
@@ -334,7 +405,9 @@ export function mergeInputChanges(base, first, last, today = todayInput()) {
 }
 
 export function toEngine(s) {
-  const { date, time, level, exp } = s;
+  const { date, level, exp } = s;
+  const realTimeOnlyForInventory = s.followToday && !timedDays.has(date) && !!s.observed;
+  const time = realTimeOnlyForInventory ? s.time : asOf(s);
   const week = weekOf(date);
   const runs = Math.max(0, todayRuns(s) - s.donePark);
   const duration = { parkPerRun: s.parkMinutes, epicDungeon: s.epicMinutes, grandis: s.dailyMinutes };
@@ -342,16 +415,19 @@ export function toEngine(s) {
   const prior = priorPass(date);
   const alreadyOpened = Math.max(s.claimFree, s.claimExp, s.claimPremium) > prior;
   const paid = s.pass >= 2;
-  const ownedLots = ITEMS.filter(key => s.bag[key] > 0).map(key => ({
-    key, count: s.bag[key], expiresAt: s.expiry[key],
-  }));
+  // 사용 예정분은 가방 입력에서 빼지 않는다. 이미 충전한 한 장만 잔량과 중복되지 않게 한다.
+  const ownedLots = ITEMS.map(key => ({
+    key, count: s.bag[key] - (key === "sauna" && s.saunaTicks && s.chargedOwned ? 1 : 0), expiresAt: s.expiry[key],
+  })).filter(lot => lot.count > 0);
   const toggles = {
     ...s.use, challengersBonus: s.world, park: s.parkOn, dvaBomb: s.bomb && s.use.dvaBomb,
     coupon3x: s.coupon && s.use.coupon3x, coupon4x: s.coupon && s.use.coupon4x,
   };
   return seasonInput({
+    ...(s.saunaTicks ? { saunaTicks: s.saunaTicks, chargedOwned: s.chargedOwned } : {}),
+    ...(realTimeOnlyForInventory ? { ownedTime: s.observed } : {}),
     ...(s.dayEdits && Object.keys(s.dayEdits).length ? {
-      dayEdits: s.dayEdits, completedPark: s.donePark, completedHunt: s.huntDone,
+      dayEdits: s.dayEdits, editTimes: timesFor(s), completedPark: s.donePark, completedHunt: s.huntDone,
     } : {}),
     current: { date, time, level, exp, expUnit: "percent" }, targetLevel: s.goal, burning: s.burning,
     hyperPotionClaimed: s.hyper === "auto" ? undefined : s.hyper === "received",

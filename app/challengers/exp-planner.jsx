@@ -7,7 +7,7 @@ import { MISSION_END } from "../../lib/challengers-s5-data.mjs";
 import { kstToday } from "../../lib/challengers-saved.mjs";
 import {
   changeLevel, changeStart, editInput, initialInput, linkedPosition, mergeInputChanges, readInput, restoreFields,
-  savedBefore, STORAGE_KEY, todayInput, writeInput,
+  needsClockRefresh, sameInput, savedBefore, STORAGE_KEY, todayInput, writeInput,
 } from "./exp-input.mjs";
 import { calculate } from "./exp-model.mjs";
 import { Icon, PlannerContext, tabs, usePlanner } from "./exp-ui";
@@ -115,7 +115,7 @@ export default function ChallengersPlanner() {
         saved = readInput(window.localStorage, today);
         previous = savedBefore(window.localStorage, today.date);
       } catch {
-        saved ??= { ...initialInput(today.date), time: today.time };
+        saved ??= { ...initialInput(today.date), ...today };
         canSave = false;
       }
       put(saved);
@@ -157,10 +157,10 @@ export default function ChallengersPlanner() {
     function refresh() {
       setEnded(kstToday() > MISSION_END);
       const today = todayInput(), old = latest.current;
-      if (!old.followToday || (old.date === today.date && old.time === today.time)) return;
+      if (!needsClockRefresh(old, today)) return;
       // 날이 바뀌면 어제 상태로 되돌리지 않는다.
       if (old.date !== today.date) setHistory([]);
-      put(changeStart(old, today.date, today.time, true));
+      put(changeStart(old, today.date, today.time, true, today.observed));
     }
     const timer = window.setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
@@ -193,8 +193,11 @@ export default function ChallengersPlanner() {
   // backup 은 「모두 끄기」 앞의 일과다. 되돌리면 이 기억도 함께 돌아간다.
   function edit(patch, group, backup) {
     const old = latest.current, kept = toggleBackupRef.current;
-    const next = editInput(old, typeof patch === "function" ? patch(old) : patch);
-    if (JSON.stringify(next) === JSON.stringify(old)) { setDialog(""); return; }
+    const fields = typeof patch === "function" ? patch(old) : patch;
+    const today = todayInput();
+    const live = (fields.followToday ?? old.followToday) && (fields.date ?? old.date) === today.date;
+    const next = editInput(old, live ? { ...fields, time: today.time, observed: today.observed ?? "" } : fields);
+    if (sameInput(next, old)) { setDialog(""); return; }
     setHistory(list => group && list.at(-1)?.group === group ? list : [...list.slice(-59), { s: old, stamp: now, group, backup: kept }]);
     if (backup !== undefined) toggleBackupRef.current = backup;
     setUndone(false);
@@ -216,11 +219,11 @@ export default function ChallengersPlanner() {
     toggleBackupRef.current = backup ?? null;
     setHistory(history.slice(0, -1));
     setUndone(true);
-    commit(old.followToday ? changeStart(old, today.date, today.time, true) : old);
+    commit(old.followToday ? changeStart(old, today.date, today.time, true, today.observed) : old);
   }
   function reset() {
     const today = todayInput();
-    edit({ ...initialInput(today.date), time: today.time }, null, null);
+    edit({ ...initialInput(today.date), ...today }, null, null);
     setTab(0);
     setWhy(false);
   }
