@@ -150,8 +150,8 @@ test("300에 닿으면 멈추고 남은 드론을 돌려준다", () => {
   const result = simulateDroneCharacter({ level: 298, drones: 10_000_000, fields: OWN, tables });
   assert.equal(result.level, 300);
   assert.equal(result.percent, 0);
-  assert.equal(result.used, 4_623_932);
-  assert.equal(result.left, 10_000_000 - 4_623_932);
+  assert.equal(result.used, 3_887_609);
+  assert.equal(result.left, 10_000_000 - 3_887_609);
   assert.equal(result.reachedTarget, true);
 });
 

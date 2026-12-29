@@ -89,19 +89,17 @@ test("추천 없음은 놓치는 에픽과 바로 쓸 때의 비용을 알리고
   assert.deepEqual(toEngine(editInput(s, { hold })).holdUntil, {});
 });
 
-test("보상 즉시 사용, 미달 마감과 상급권 미입력, 현재가 빠른 경우와 작은 차이", async () => {
+test("보상 즉시 사용, 미달 마감과 291 이상 상급권, 현재가 빠른 경우와 작은 차이", async () => {
   const s = { ...orderSample(), level: 291, goal: 300 };
   s.bag.adv = 2000;
   const immediate = await orderView(s);
   assert.match(immediate.html, /받는 대로 쓰면 됩니다/);
   assert.ok(immediate.html.includes("마감 " + point(tryPlan(s).seasonEnd)));
-  assert.match(immediate.html, /291레벨의 상급 EXP 교환권 1장당 경험치/);
-  assert.doesNotMatch(immediate.html, /orderApply|data-order-key="adv"/);
-  const later = await orderView({ ...s, exp: 80, advRates: { ...s.advRates, 292: 1100000000 } });
+  assert.doesNotMatch(immediate.html, /1장당 경험치|orderApply/);
+  const later = await orderView({ ...s, exp: 80, advRates: { ...s.advRates, 292: 2000000000 } });
   const adv = later.html.match(/data-order-key="adv".*?<\/li>/s)?.[0] ?? "";
-  assert.match(adv, /292부터 씁니다.*1\/6 Lv.292.*1,000장 1.1조/);
-  assert.doesNotMatch(adv, /바로|지금/);
-  assert.match(later.html, /291레벨의 상급 EXP 교환권 1장당 경험치/);
+  assert.match(adv, /292부터.*1\/6 Lv.292.*지금 1,000장 1.09조.*그때 2조/);
+  assert.doesNotMatch(adv, /바로/);
   const sample = orderSample();
   const { html, result } = await orderView(sample);
   assert.match(html, /도달일은 같고 마감 \+0\.63%p/);

@@ -69,7 +69,9 @@ test('전체 레벨·±5 사냥터 × 추경50% 간격 × 메포100 간격 × 4�
     assert.equal(r.errors.length,0);
     const rows=Object.fromEntries(r.rows.map(row=>[row.id,row]));
     const zone=level>=290?'아우룸 레기스':'악몽선경',epic1=h.P(zone,level),epic2=h.E(zone,level),cost1=h.R(zone,rate),cost2=h.B(zone,rate);
-    const reference={ordinary:[h.I(v),ordinaryPrice],detective:[h.F(v),detectivePrice],vipBooster:[h.I(v),null],epic1:[epic1,cost1],epic2:[epic2,cost2],premium:[h.D(h.A,v),h.j(29800,1550)],prime:[h.D(h.$,v),h.j(39800,1550)],both:[h.q(v),h.T(1550)]};
+    // 10/25 원문의 상급권은 291부터 290 값에 고정이다. 공지 818의 증가분을 장수만큼 더한다.
+    const adv818=level<291?0:Math.ceil(h.n[level]*225/1000)*1000-1078497000;
+    const reference={ordinary:[h.I(v),ordinaryPrice],detective:[h.F(v),detectivePrice],vipBooster:[h.I(v),null],epic1:[epic1,cost1],epic2:[epic2,cost2],premium:[h.D(h.A,v)+adv818*4500,h.j(29800,1550)],prime:[h.D(h.$,v)+adv818*9000,h.j(39800,1550)],both:[h.q(v)+adv818*13500,h.T(1550)]};
     for(const [id,[exp,cost]]of Object.entries(reference)){
       same(rows[id].rawExp,exp,1,raw,id+' EXP');
       if(cost!==null){same(rows[id].costMeso,cost,0.000001,meso,id+' 비용');same(rows[id].mesoPerMob,cost/(exp/h.n[level]),0.000001,ratios,id+' 1마리당 메소');}

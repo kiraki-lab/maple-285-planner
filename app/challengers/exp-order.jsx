@@ -149,7 +149,6 @@ export function OrderResult({ result, s, units, edit, pending }) {
   const conflict = status === "noSafeChoice";
   const hold = orderHold(conflict ? {} : result.holdUntil);
   const same = TIMING_KEYS.every(key => hold[key] === s.hold[key]);
-  const missing = route?.missingAdvRateAt ?? result.current.missingAdvRateAt ?? result.immediate.missingAdvRateAt;
   const cost = route && costLine(vsCurrent);
   return <div className="orderBody" inert={pending}>
     {conflict ? <Conflict result={result} /> : <>
@@ -180,7 +179,6 @@ export function OrderResult({ result, s, units, edit, pending }) {
         })}
       </ol>}
     </>}
-    {missing && <p className="orderMissing rose">{missing}레벨의 상급 EXP 교환권 1장당 경험치를 입력해 주세요.</p>}
     {!same && <button className="btn purple orderApply" disabled={pending} onClick={() => edit({ hold })}>
       {conflict ? "모두 바로 쓰기" : "이 순서로 적용"}
     </button>}

@@ -389,23 +389,23 @@ test("선입력 순서와 관계없이 빠른 만료분부터 쓰며 3/17과 3/1
   assert.equal(held.rewards.targetDay.left[0].count,5);
 });
 
-test("B40 291 이상 상급권은 단가가 없는 레벨에서 중단하며 사용자 입력과 미확인을 구별한다", () => {
+test("B40 291 이상 상급권은 게임 기본값으로 쓰고 사용자 입력이 있는 레벨만 그 값을 쓴다", () => {
   const late=run({current:current(299),owned:{adv:50}});
-  assert.equal(late.totals.adv,0);
-  assert.equal(late.rewards.left[0].count,50);
-  assert.equal(late.status.adv291to299.state,"unverified");
-  assert.equal(late.status.required297to299.state,"unverified");
+  assert.equal(late.totals.adv,50*1_330_242_000);
+  assert.equal(late.rewards.left.length,0);
+  assert.equal(late.status.adv291to299,undefined);
   // 경계 검증용 인공 단가 1. 실게임 단가로 사용하지 않는다.
   const raw=required(291)-1;
   const custom=run({current:{level:291,exp:raw,date:wed,expUnit:"raw"},owned:{adv:2},
     routine:{advRawByLevel:{291:1}}});
   assert.equal(custom.seasonEnd.level,292);
-  assert.equal(custom.ledger[0].used.adv,1);
-  assert.equal(custom.status.adv291to299.state,"unverified");
+  assert.equal(custom.ledger[0].used.adv,2);
+  assert.equal(custom.totals.adv,1+1_104_258_000);
+  assert.equal(custom.status.adv291to299.state,"user");
   const exact=run({current:current(291),owned:{adv:2},routine:{advRawByLevel:{291:1}}});
   assert.equal(exact.status.adv291to299.state,"user");
   assert.equal(exact.totals.adv,2);
-  const supply=run({current:current(299),events:{supply:{ready:12}}});
+  const supply=run({current:current(299),events:{supply:{ready:12}},toggles:{adv:false}});
   assert.equal(supply.rewards.left[0].date,"2027-03-25");
 });
 
@@ -742,13 +742,12 @@ test("미달분은 버닝·284 보상을 빼고 상급 올림의 초과분은 �
   const b=run({current:current(280),burning:true,hyperPotionClaimed:true});
   assert.equal(b.shortfall.missingExp,a.shortfall.missingExp+required(284));
   const late=run({current:current(291),targetLevel:293});
-  assert.equal(late.shortfall.advCount,null);
-  assert.equal(late.shortfall.unknownAt,291);
+  assert.equal(late.shortfall.advCount,Math.ceil(required(291)/1_090_578_000)+
+    Math.ceil((required(292)-(Math.ceil(required(291)/1_090_578_000)*1_090_578_000-required(291)))/1_104_258_000));
   assert.equal(late.shortfall.missingExp,required(291)+required(292));
   const custom={291:required(291)-3,292:required(292)-10};
   const manual=run({current:current(291),targetLevel:293,routine:{advRawByLevel:custom}});
   assert.equal(manual.shortfall.advCount,3);
-  assert.equal(manual.shortfall.unknownAt,null);
   for (const n of [a.shortfall.advCount-1,a.shortfall.advCount]) {
     const withAdv=run({current:current(280),burning:true,owned:{adv:n}});
     assert.equal(withAdv.target.date===wed,n===a.shortfall.advCount);

@@ -61,8 +61,9 @@ test("10/25 공개 청크와 12/17 블루베리·사우나 정수로 전 레벨 
   const ctx = createMainContext();
   for (let level = 260; level <= 299; level += 1) {
     assert.equal(MOB_BASE_EXP[level], tables.n.value[level]);
-    assert.equal(ctx.reqRaw(level), tables.eo.value[level].required, `${level} 정본 필요 EXP`);
-    assert.equal(ctx.itemRaw("adv", level), tables.c.value[level], `${level} adv`);
+    // 297~299 필요 EXP와 291~299 상급권은 12/17 공지 818에서 바뀌어 아래 시험에서 따로 대조한다.
+    if (level < 297) assert.equal(ctx.reqRaw(level), tables.eo.value[level].required, `${level} 정본 필요 EXP`);
+    if (level < 291) assert.equal(ctx.itemRaw("adv", level), tables.c.value[level], `${level} adv`);
     for (const type of ["sauna", "blue"]) {
       assert.equal(ctx.itemRaw(type, level), haruDecember[type][level], `${level} ${type}`);
     }
@@ -407,12 +408,12 @@ test("사냥 30분 순수 경험치와 VIP 부스터가 하루1소재 식과 같
 });
 
 test("296~299 원본 정수 표: 필요 경험치·농장·사우나·상급 EXP·아우룸 레기스", () => {
-  // 2026-10-10 공개 청크에서 직접 옮긴 값. 필요 경험치는 메이플 AI, 나머지는 하루1소재. 블루베리·사우나는 12/17 배포본.
+  // 2026-10-10 공개 청크에서 직접 옮긴 값. 필요 경험치와 상급 EXP는 공지 818 뒤의 하루1소재. 블루베리·사우나는 12/17 배포본.
   const rows = [
     [296, 957_443_445_750_765n, 1_150_386_327_200, 7_841_362_214_400, 8_444_543_923_200, 2_591_100_000_000],
-    [297, 1_053_187_790_325_840n, 1_164_309_512_000, 7_936_266_624_000, 8_546_748_672_000, 2_622_300_000_000],
-    [298, 1_158_506_569_358_420n, 1_176_709_710_000, 8_020_789_920_000, 8_637_773_760_000, 2_650_500_000_000],
-    [299, 1_737_759_854_037_630n, 1_190_714_260_400, 8_116_248_940_800, 8_740_575_782_400, 2_682_000_000_000],
+    [297, 1_053_187_790_325_841n, 1_164_309_512_000, 7_936_266_624_000, 8_546_748_672_000, 2_622_300_000_000],
+    [298, 1_158_506_569_358_425n, 1_176_709_710_000, 8_020_789_920_000, 8_637_773_760_000, 2_650_500_000_000],
+    [299, 1_274_357_226_294_267n, 1_190_714_260_400, 8_116_248_940_800, 8_740_575_782_400, 2_682_000_000_000],
   ];
   const real = createMainContext();
   for (const [level, required, sauna, mech, crimson, epic] of rows) {
@@ -421,23 +422,23 @@ test("296~299 원본 정수 표: 필요 경험치·농장·사우나·상급 EXP
     assert.equal(itemConversionRawExperience("mech", level), mech);
     assert.equal(itemConversionRawExperience("crimson", level), crimson);
     assert.equal(itemConversionRawExperience("blue", level), 2_576_257_358_400);
-    assert.equal(itemConversionRawExperience("adv", level), 1_078_497_000);
+    assert.equal(itemConversionRawExperience("adv", level), Math.ceil(MOB_BASE_EXP[level] * 225 / 1000) * 1000);
     assert.equal(itemConversionRawExperience("potion269", level), 2_438_047_518_853);
     assert.equal(itemConversionRawExperience("potion279", level), 16_657_228_589_191);
     assert.equal(real.weeklyRaw({ level, epicMult: 1 }).epic, epic);
     assert.equal(monsterParkRawForLevel(level), 316_934_208_200);
     assert.equal(grandisDailyRawForLevel(level), 370_429_319_424);
   }
-  assert.equal(REQUIRED_EXP[299], REQUIRED_EXP[298] * 3n / 2n);
+  for (const level of [296, 297, 298, 299]) assert.equal(REQUIRED_EXP[level], REQUIRED_EXP[level - 1] * 11n / 10n);
 });
 
 test("296~299 콘텐츠·아이템은 메이플로드와 12/17 하루1소재(사우나·블루베리) 기준 소수 넷째 자리까지 같다", () => {
   const real = createMainContext();
   const api = [
-    [296, 0.1338, 0.2706, 0.0387, 0.0331, 0.1202, 0.1126, 0.2691, 0.819, 0.882, 0.2546, 1.7398],
-    [297, 0.1216, 0.2490, 0.0352, 0.0301, 0.1106, 0.1024, 0.2446, 0.7535, 0.8115, 0.2315, 1.5816],
-    [298, 0.1106, 0.2288, 0.0320, 0.0274, 0.1016, 0.0931, 0.2224, 0.6923, 0.7456, 0.2104, 1.4378],
-    [299, 0.0737, 0.1543, 0.0213, 0.0182, 0.0685, 0.0621, 0.1483, 0.4671, 0.5030, 0.1403, 0.9585],
+    [296, 0.1338, 0.2706, 0.0387, 0.0331, 0.1202, 0.1342, 0.2691, 0.819, 0.882, 0.2546, 1.7398],
+    [297, 0.1216, 0.2490, 0.0352, 0.0301, 0.1106, 0.1235, 0.2446, 0.7535, 0.8115, 0.2315, 1.5816],
+    [298, 0.1106, 0.2288, 0.0320, 0.0274, 0.1016, 0.1135, 0.2224, 0.6923, 0.7456, 0.2104, 1.4378],
+    [299, 0.1005, 0.2105, 0.0291, 0.0249, 0.0934, 0.1044, 0.2022, 0.6369, 0.6859, 0.1913, 1.3071],
   ];
   for (const [level, ...expected] of api) {
     const weekly = real.weeklyRaw({ level, epicMult: 1 });
@@ -457,7 +458,7 @@ test("299 사냥은 299 몬스터를 쓰고 아이템 환산은 300에서 멈춘
   assert.equal(couponRawForLevel(299), 2_837_849_280);
   const r = simulateItemInventoryConversion({ level: 299, exp: 99.999, inventory: { adv: 1000 } });
   assert.equal(r.level, 300); assert.equal(r.exp, 0); assert.ok(r.reachedUpperLimit);
-  assert.equal(r.used.adv, 17); assert.equal(r.remaining.adv, 983);
+  assert.equal(r.used.adv, 10); assert.equal(r.remaining.adv, 990);
 });
 
 
@@ -467,7 +468,7 @@ test("퍼센트 역산 없이 원본 정수를 쓴다: 280·286·288·293 아이
     [280, 3_265_600_060_800, 5_079_822_316_800, 2_449_200_045_600, 692_015_837_800, 773_107_000],
     [286, 5_208_577_228_800, 6_076_673_433_600, 2_576_257_358_400, 827_815_225_600, 924_819_000],
     [288, 5_344_448_947_200, 6_235_190_438_400, 2_576_257_358_400, 849_409_736_400, 948_944_000],
-    [293, 6_821_411_625_600, 7_346_135_596_800, 2_576_257_358_400, 1_000_751_967_800, 1_078_497_000],
+    [293, 6_821_411_625_600, 7_346_135_596_800, 2_576_257_358_400, 1_000_751_967_800, 1_118_020_000],
   ]) {
     assert.equal(itemConversionRawExperience("mech", level), mech);
     assert.equal(itemConversionRawExperience("crimson", level), crimson);
@@ -480,9 +481,9 @@ test("퍼센트 역산 없이 원본 정수를 쓴다: 280·286·288·293 아이
 test("아이템 환산의 경험치 합은 300 이후 버려지는 양을 포함하지 않는다", () => {
   const r = simulateItemInventoryConversion({ level: 299, exp: 99.999, inventory: { adv: 1000 } });
   assert.equal(r.level, 300);
-  assert.ok(Math.abs(r.totalRawExperience - 17_377_598_540.25) < 1);
-  assert.equal(r.used.adv, 17);
-  assert.equal(r.remaining.adv, 983);
+  assert.ok(Math.abs(r.totalRawExperience - 12_743_572_262.94) < 1);
+  assert.equal(r.used.adv, 10);
+  assert.equal(r.remaining.adv, 990);
 });
 
 for (const level of [285, 290, 295]) test(`상품 효율 Lv.${level}: 팀장 스크립트의 패스·에픽·돋보기·충전·교환권 숫자`, () => {
@@ -665,5 +666,15 @@ test("효율 비교의 에픽 1단계·1→2단계는 290~299에서 아우룸 �
     assert.equal(epic2.rawExp, table[level].stage2 - table[level].stage1, `${level} 1→2`);
     assert.equal(epic1.costMeso, tables.g.value[zone].stage1 / 0.99 / 2150 * 1e8 - 160_000_000);
     assert.equal(epic2.costMeso, tables.g.value[zone].stage2 / 0.99 / 2150 * 1e8 - 160_000_000);
+  }
+});
+
+test("상급 EXP 교환권은 260~299 전부 같은 레벨 몬스터 225마리를 천 단위로 올린 값이다", () => {
+  const after818 = { 291: 1_090_578_000, 292: 1_104_258_000, 293: 1_118_020_000, 294: 1_130_286_000, 295: 1_269_725_000,
+    296: 1_285_189_000, 297: 1_300_743_000, 298: 1_314_597_000, 299: 1_330_242_000 };
+  for (let level = 260; level <= 299; level += 1) {
+    const actual = itemConversionRawExperience("adv", level);
+    assert.equal(actual, Math.ceil(MOB_BASE_EXP[level] * 225 / 1000) * 1000, `${level}`);
+    if (level >= 291) assert.equal(actual, after818[level], `${level}`);
   }
 });
