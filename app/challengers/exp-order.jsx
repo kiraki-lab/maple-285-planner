@@ -191,7 +191,7 @@ export function RewardOrder() {
   const pending = answer?.input !== input;
   if (!pending && answer.result?.status === "seasonClosed") return null;
   return <section className="panel pad rewardOrder" aria-busy={pending}>
-    <Group title="추천 사용 순서">{pending && <small role="status">{answer ? "다시 계산하는 중" : "계산하는 중"}</small>}</Group>
+    <Group title={<>추천 사용 순서 <small>시즌 전체</small></>}>{pending && <small role="status">{answer ? "다시 계산하는 중" : "계산하는 중"}</small>}</Group>
     {answer?.result && answer.result.status !== "seasonClosed" &&
       <OrderResult {...answer} edit={edit} pending={pending} />}
     {!pending && !answer.result && <p className="rose">추천 순서를 계산하지 못했습니다.</p>}

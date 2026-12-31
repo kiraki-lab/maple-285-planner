@@ -7,6 +7,7 @@ import { atLevel, due, fmt, md, names, pct, plus, point, quantity, timingRows, u
 import { EditableNumber, Group, Icon, Note, Open, Pair, Picture, usePlanner } from "./exp-ui";
 import { Leftovers } from "./exp-weeks";
 import { RewardOrder } from "./exp-order";
+import { TodayOrder } from "./exp-today";
 
 const short = { blueberry: "농장", adv: "상급", sauna: "사우나", coupon4x: "4배", booster: "부스터", potion269: "269 비약", potion279: "279 비약" };
 function Reward({ bundle }) {
@@ -138,6 +139,7 @@ export function Rewards() {
   const { s, input, edit } = usePlanner();
   const inventory = useMemo(() => previewInventory(input), [input]);
   return <div className="columns"><div className="stack">
+    <TodayOrder />
     <RewardOrder />
     <section className="panel pad" id="inventoryPanel">
       <Group title="직접 넣는 보유량"><button className="btn" onClick={() => edit({ bag: Object.fromEntries(ITEMS.map(k => [k, 0])) })}>보유량 비우기</button></Group>

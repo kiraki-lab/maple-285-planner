@@ -29,7 +29,7 @@ export default function Home({ initialTab }: { initialTab: ViewTab }) {
   const hero = heroes[activeTab];
 
   return <main>
-    <header className="topbar"><a className="brand" href="#top" aria-label="메이플 경험치 계산기 홈"><span className="brand-mark">M</span><span>MAPLE EXP PLANNER</span></a><div className="topbar-side"><span className="topbar-status">{hero.status}</span><a className="topbar-link" href={assetUrl("/challengers/") + "#liberation"}>해방 계산기</a><a className="topbar-link" href={assetUrl("/challengers/")}>챌섭 경험치 계산기</a></div></header>
+    <header className="topbar"><a className="brand" href="#top" aria-label="메이플 경험치 계산기 홈"><span className="brand-mark">M</span><span>MAPLE EXP PLANNER</span></a><div className="topbar-side"><span className="topbar-status">{hero.status}</span><a className="topbar-link" href={assetUrl("/liberation/")}>해방 계산기</a><a className="topbar-link" href={assetUrl("/challengers/")}>챌섭 경험치 계산기</a></div></header>
     <section className={activeTab === "drone" ? "hero pb-hero drone-hero" : "hero pb-hero"} id="top">
       <div className="eyebrow"><span /> {hero.eyebrow}</div>
       <h1>{hero.title}</h1>

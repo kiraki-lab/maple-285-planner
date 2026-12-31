@@ -5,9 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { initialLiberation } from "../lib/liberation.mjs";
-import { initialInput, linkedPosition } from "../app/challengers/exp-input.mjs";
 
-let vite, page, context, Liberation, LiberationBody;
+let vite, page, expPage, LiberationBody;
 before(async () => {
   const root = new URL("../", import.meta.url);
   vite = await createServer({
@@ -18,10 +17,10 @@ before(async () => {
     server: { middlewareMode: true, watch: null, ws: false },
     oxc: { jsx: { runtime: "automatic" } },
   });
-  const load = f => vite.ssrLoadModule("/app/challengers/" + f);
-  page = await load("page.tsx");
-  context = (await load("exp-ui.jsx")).PlannerContext;
-  ({ Liberation, LiberationBody } = await load("exp-liberation.jsx"));
+  const load = f => vite.ssrLoadModule("/app/" + f);
+  page = await load("liberation/page.tsx");
+  expPage = await load("challengers/page.tsx");
+  ({ LiberationBody } = await load("liberation/liberation.jsx"));
 });
 after(async () => { await vite?.close(); });
 
@@ -29,19 +28,20 @@ const start = "2026-12-31";
 const render = (input, date = start) => renderToStaticMarkup(createElement(LiberationBody, { input, date }));
 const text = html => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-test("실제 경로에서 세부 설정 바로 아래에 접혀 있고 기존 네 탭과 레벨 링크를 보존한다", () => {
+test("해방 계산기는 자기 화면을 갖고 경험치 계산기에는 연결 단추만 남는다", () => {
+  const exp = renderToStaticMarkup(createElement(expPage.default));
+  assert.match(exp, /<a href="[^"]*\/liberation\/">해방 계산기<\/a>/);
+  assert.doesNotMatch(exp, /어둠의 흔적|모은 흔적|libBody|id="liberation"/);
+  assert.equal(exp.match(/role="tab"/g)?.length, 4);
   const html = renderToStaticMarkup(createElement(page.default));
-  assert.match(html, /<details class="planSettings"><summary>세부 설정<\/summary>.*<\/details>\s*<details class="planSettings libBox" id="liberation"><summary>해방 계산기<\/summary>.*role="tablist"/s);
-  assert.equal(html.match(/role="tab"/g)?.length, 4);
-  assert.equal(html.match(/id="liberation"/g)?.length, 1);
-  const saved = initialInput(start);
-  assert.equal(linkedPosition("#liberation", saved), null);
-  assert.deepEqual(linkedPosition("#level=280&exp=40", saved), { level: 280, exp: 40, expSet: true });
+  assert.match(html, /<h1>제네시스 무기 <span>해방 계산기<\/span><\/h1>/);
+  assert.match(html, /<a href="[^"]*\/challengers\/">경험치 계산기<\/a>/);
+  assert.match(html, /data-ready="false"/);
+  assert.match(page.metadata.title, /해방 계산기/);
 });
 
-test("입력은 기본값에서 시작하고 날짜는 부모 계산기의 날짜를 쓴다", () => {
-  const html = renderToStaticMarkup(createElement(context.Provider, { value: { s: { date: "2027-02-14" } } },
-    createElement(Liberation, { ready: true })));
+test("입력은 기본값에서 시작하고 비교 날짜는 그달 말일이다", () => {
+  const html = render(initialLiberation(), "2027-02-14");
   assert.match(html, /2월 28일까지 검은 마법사/);
   assert.match(html, /매주 155 · 매달 600 · 남은 흔적 6,500/);
   assert.doesNotMatch(html, /type="date"|계산하기|undefined|NaN|Infinity/);
