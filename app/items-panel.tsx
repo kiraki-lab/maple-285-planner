@@ -27,6 +27,13 @@ const ROWS: { type: CustomRewardType; mark: string; iconSrc: string; label: stri
 
 const clampLevel = (value: number) => Math.max(LEVEL_MIN, Math.min(LEVEL_MAX, Math.round(Number.isFinite(value) ? value : LEVEL_MIN)));
 const clampExp = (value: number) => Math.max(0, Math.min(99.999, Number.isFinite(value) ? value : 0));
+const position = (level: number, percent: number, digits = 3) => {
+  if (level >= 300) return "Lv.300";
+  const shown = percent.toFixed(digits);
+  const gauge = Number(shown) < 100 ? shown + "%" :
+    percent >= 99.999 ? "99.999% 이상" : percent.toFixed(3) + "%";
+  return `Lv.${level} ${gauge}`;
+};
 
 export default function ItemsPanel({ state, counts, onCountChange }: {
   state: MainInputState;
@@ -62,9 +69,22 @@ export default function ItemsPanel({ state, counts, onCountChange }: {
         </div>
       </div>
       <div className="item-conversion-result" aria-live="polite">
-        <div className="item-conversion-route"><span>현재</span><b>Lv.{result.startLevel} {result.startExp.toFixed(3)}%</b><i aria-hidden="true">→</i><span>사용 후</span><strong>{result.reachedUpperLimit ? "Lv.300" : `Lv.${result.level} ${result.exp.toFixed(3)}%`}</strong></div>
+        <div className="item-conversion-route"><span>현재</span><b>{position(result.startLevel, result.startExp)}</b><i aria-hidden="true">→</i><span>사용 후</span><strong>{position(result.level, result.exp)}</strong></div>
         <div className="item-conversion-totals"><span><small>레벨 진행도</small><b>+{Math.max(0, gain).toFixed(2)}%p</b></span><span><small>사용 경험치</small><b>{formatItemConversionExperience(result.totalRawExperience)}</b></span></div>
       </div>
+      {result.steps.length > 1 && <div className="item-conversion-order">
+        <h3>추천 사용 순서</h3>
+        <strong>{result.gainPp < .005 ? "어떤 순서로 써도 같습니다" :
+          `가장 손해 보는 순서보다 +${result.gainPp.toFixed(2)}%p`}</strong>
+        <ol>{result.steps.map(({ key, count, after, before }, index) => {
+          const row = ROWS.find(item => item.type === key)!;
+          return <li key={key + index}>
+            <span aria-hidden="true">{index + 1}</span>
+            <span><b>{row.label}</b> {count.toLocaleString("ko-KR", { maximumFractionDigits: 6 })}{row.unit}</span>
+            <b>{after.level > before.level && "↑ "}{position(after.level, after.percent, 2)}</b>
+          </li>;
+        })}</ol>
+      </div>}
       <div className="item-conversion-list" aria-label={`Lv.${level} 아이템별 경험치 환산`}>
         {ROWS.map(row => {
           const available = (row.type !== "mech" && row.type !== "crimson") || level >= 280;
@@ -83,7 +103,7 @@ export default function ItemsPanel({ state, counts, onCountChange }: {
         })}
       </div>
       <div className="item-conversion-notes">
-        <p><b>사용 순서:</b> 블루베리 → 메카베리 → 크림슨 → VIP 사우나 → 비약(269) → 비약(279) → 상급 EXP. 크림슨은 메카베리와 같은 농장이지만 동렙몹 마릿수가 고정입니다. 280 미만에서 시작하면 메카베리·크림슨은 280에 닿은 뒤 씁니다.</p>
+        <p>크림슨은 메카베리와 같은 농장이지만 동렙몹 마릿수가 고정입니다. 280 미만에서 시작하면 메카베리·크림슨은 280에 닿은 뒤 씁니다.</p>
         {level < 280 && <p><b>260~279:</b> 이 표는 아이템 자체 경험치 환산입니다.</p>}
         <a href="https://maplescouter.com/ko/exp/item" target="_blank" rel="noreferrer">메이플스카우터 소비아이템 환산과 대조</a>
       </div>

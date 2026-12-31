@@ -184,6 +184,13 @@ summary::-webkit-details-marker { display: none; }
 .item-conversion-empty button { min-height: 38px; padding: 0 13px; flex: 0 0 auto; border: 0; border-radius: 10px; color: white; background: #171720; font-size: 12px; font-weight: 900; cursor: pointer; }
 .item-conversion-empty button:focus-visible, .item-conversion-notes a:focus-visible { outline: 3px solid rgba(115,87,255,.28); outline-offset: 2px; }
 .item-conversion-notes { margin-top: 14px; display: grid; gap: 4px; }
+.item-conversion-panel .item-conversion-order { margin: 16px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.item-conversion-panel .item-conversion-order h3 { font-size: 16px; margin: 0 0 4px; }
+.item-conversion-panel .item-conversion-order strong { color: var(--purple); }
+.item-conversion-panel .item-conversion-order ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.item-conversion-panel .item-conversion-order li { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--soft-line); word-break: keep-all; overflow-wrap: anywhere; }
+.item-conversion-panel .item-conversion-order li > span:first-child { color: var(--muted); }
+.item-conversion-panel .item-conversion-order li > b { text-align: right; }
 .item-conversion-notes p { margin: 0; color: #625d69; font-size: 12px; line-height: 1.55; }
 .item-conversion-notes p b { color: #302b39; }
 .item-conversion-notes a { width: fit-content; margin-top: 5px; color: #553bd0; font-size: 12px; font-weight: 850; text-decoration: underline; text-underline-offset: 3px; }

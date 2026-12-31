@@ -1,9 +1,12 @@
 // 경험치 표와 계산 보조 함수. 화면(app/)과 분리해 두어 테스트가 빌드 없이 바로 불러온다.
 // 출처: 하루1소재(haru1sojae.kr) 경험치 효율표·몬스터 기본 경험치·퍼스널 보스 표, 메이플로드, 넥슨 공식 공지.
 import { MOB_BASE_EXP } from "./personal-data.mjs";
+import { bestUseOrder } from "./exp-use-order.mjs";
 
 export type CustomRewardType = "adv" | "mech" | "crimson" | "blue" | "sauna" | "potion269" | "potion279";
 export type ItemConversionInventory = Record<CustomRewardType, number>;
+type UsePoint = { level: number; exp: number; percent: number };
+type UseStep = { key: CustomRewardType; count: number; before: UsePoint; after: UsePoint; raw: number };
 export type ItemConversionResult = {
   startLevel: number;
   startExp: number;
@@ -13,6 +16,9 @@ export type ItemConversionResult = {
   used: ItemConversionInventory;
   remaining: ItemConversionInventory;
   reachedUpperLimit: boolean;
+  steps: UseStep[];
+  worst: { steps: UseStep[]; end: UsePoint };
+  gainPp: number;
 };
 
 type PlusReward = { deferMech: boolean; crimson: number; adv: number; sauna: number; coupon4x: number; booster: number };
@@ -416,76 +422,32 @@ export const itemConversionPercent = (type: CustomRewardType, level: number, amo
 export function simulateItemInventoryConversion({ level, exp, inventory }: { level: number; exp: number; inventory: Partial<ItemConversionInventory> }): ItemConversionResult {
   const startLevel = Math.max(ITEM_CONVERSION_LEVEL_MIN, Math.min(ITEM_CONVERSION_LEVEL_MAX, Math.floor(level)));
   const startExp = Math.max(0, Math.min(99.999, Number(exp) || 0));
-  let currentLevel = startLevel;
-  let rawExperience = itemConversionRequiredExperience(currentLevel) * startExp / 100;
-  let totalRawExperience = 0;
   const used = emptyItemConversionInventory();
   const remaining = emptyItemConversionInventory();
-  itemConversionOrder.forEach(type => {
-    const requested = Math.max(0, Number(inventory[type]) || 0);
-    remaining[type] = type === "sauna" ? requested : Math.floor(requested);
+  // 아이템 환산의 표시 순서로 동률을 정한다. 기존 표의 순서 상수는 그대로 둔다.
+  const keys: CustomRewardType[] = ["crimson", "mech", "blue", "potion279", "potion269", "sauna", "adv"];
+  const items = keys.map(key => {
+    const value = Number(inventory[key]);
+    const amount = Number.isFinite(value) ? Math.max(0, value) : 0;
+    remaining[key] = key === "sauna" ? amount : Math.floor(amount);
+    return {
+      key, count: remaining[key], minLevel: key === "mech" || key === "crimson" ? 280 : 260,
+      continuous: key === "sauna", unit: (lv: number) => itemConversionRawExperience(key, lv),
+    };
   });
-
-  const applyRawExperience = (amount: number) => {
-    let rest = Math.max(0, amount);
-    const requested = rest;
-    while (rest > 1e-6 && currentLevel < ITEM_CONVERSION_UPPER_BOUND) {
-      const required = itemConversionRequiredExperience(currentLevel);
-      if (!required) break;
-      const needed = Math.max(0, required - rawExperience);
-      if (rest + 1e-6 < needed) {
-        rawExperience += rest;
-        rest = 0;
-      } else {
-        rest -= needed;
-        currentLevel += 1;
-        rawExperience = 0;
-      }
-    }
-    totalRawExperience += requested - rest;
-  };
-
-  // 메카베리·크림슨은 280 미만에서 0이라 건너뛴다. 뒤 아이템(비약 등)으로 280을 넘기면 남은 것을 다시 쓴다.
-  for (let pass = 0, progressed = true; progressed && pass < itemConversionOrder.length; pass += 1) {
-    progressed = false;
-    itemConversionOrder.forEach(type => {
-      let quantity = remaining[type];
-      const before = quantity;
-      let guard = 0;
-      while (quantity > 1e-9 && currentLevel < ITEM_CONVERSION_UPPER_BOUND && guard < 64) {
-        guard += 1;
-        const rawPerUnit = itemConversionRawExperience(type, currentLevel);
-        if (rawPerUnit <= 0) break;
-        const required = itemConversionRequiredExperience(currentLevel);
-        const needed = Math.max(0, required - rawExperience);
-        if (type === "sauna") {
-          const amount = Math.min(quantity, needed > 1e-6 ? needed / rawPerUnit : quantity);
-          applyRawExperience(rawPerUnit * amount);
-          quantity -= amount;
-          used[type] += amount;
-        } else {
-          const count = Math.min(Math.floor(quantity), Math.max(1, Math.ceil(needed / rawPerUnit - 1e-12)));
-          if (count <= 0) break;
-          applyRawExperience(rawPerUnit * count);
-          quantity -= count;
-          used[type] += count;
-        }
-      }
-      remaining[type] = Math.max(0, quantity);
-      if (remaining[type] < before) progressed = true;
-    });
+  const result = bestUseOrder({
+    level: startLevel, exp: startExp, required: itemConversionRequiredExperience, burning: false, items,
+  });
+  const steps = result.steps as UseStep[];
+  for (const key of keys) {
+    used[key] = remaining[key] - (result.left[key] ?? 0);
+    remaining[key] = result.left[key] ?? 0;
   }
-
-  const required = itemConversionRequiredExperience(currentLevel);
   return {
-    startLevel,
-    startExp,
-    level: currentLevel,
-    exp: required ? rawExperience / required * 100 : 0,
-    totalRawExperience,
-    used,
-    remaining,
-    reachedUpperLimit: currentLevel >= ITEM_CONVERSION_UPPER_BOUND,
+    startLevel, startExp, level: result.end.level, exp: steps.length ? result.end.percent : startExp,
+    totalRawExperience: steps.reduce((sum, step) => sum + step.raw, 0),
+    used, remaining, reachedUpperLimit: result.end.level >= ITEM_CONVERSION_UPPER_BOUND,
+    steps, worst: result.worst as ItemConversionResult["worst"], gainPp: result.gainPp,
   };
 }
 
