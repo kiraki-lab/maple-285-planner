@@ -1,10 +1,7 @@
-.exp-screen .libBox {
-  min-width: 0;
-  & > summary small { margin-left: auto; color: var(--deep); font-size: 14px; font-weight: 750; }
-  &[open] > summary small { display: none; }
-  & > [role=status], [role=alert] { color: var(--rose); margin-top: 6px; }
+.exp-screen.libPage {
+  &[data-ready=false] .libResult { visibility: hidden; }
+  [role=alert] { color: var(--rose); margin-top: 6px; }
   .libBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  &:not([open]) > :not(summary) { display: none; }
   .libResult, .libCard {
     background: var(--paper);
     border: 1px solid var(--line);

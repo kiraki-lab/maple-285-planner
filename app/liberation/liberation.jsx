@@ -1,12 +1,15 @@
-import { memo, useEffect, useRef, useState } from "react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { assetUrl } from "../asset-url";
 import {
   BLACK_MAGE, BOSSES, STAGES, TRACE_LIMIT, compareThisMonth, initialLiberation,
   liberationOnDate, planLiberation, restoreLiberation, traceReward,
 } from "../../lib/liberation.mjs";
-import { fmt, koDate, weekDay } from "./exp-model.mjs";
-import { Icon, Toggle, usePlanner } from "./exp-ui";
-import "./exp-liberation.css";
+import { kstToday } from "../../lib/challengers-saved.mjs";
+import { fmt, koDate, weekDay } from "../challengers/exp-model.mjs";
+import { Icon, Toggle } from "../challengers/exp-ui";
+import "./liberation.css";
 
 const storageKey = "maple-challengers-liberation-v1";
 const modes = { none: "안 잡음", normal: "노멀", easy: "이지", hard: "하드", chaos: "카오스", extreme: "익스트림" };
@@ -165,7 +168,8 @@ function Ledger({ plan, date }) {
   </>;
 }
 
-export function LiberationBody({ input, date, edit, plan = planLiberation(input, date) }) {
+export function LiberationBody({ input, date, edit }) {
+  const plan = planLiberation(input, date);
   const comparison = compareThisMonth(input, date);
   return <div className="libBody">
     <Result plan={plan} comparison={comparison} date={date} />
@@ -194,65 +198,59 @@ function readSaved() {
   return null;
 }
 
-const LiberationBox = memo(function LiberationBox({ date, ready }) {
-  const ref = useRef(null);
-  const [record, setRecord] = useState(null);
+export default function LiberationPlanner() {
+  // 미리 만들어 둔 화면에는 오늘 날짜가 없다. 브라우저에서 날짜와 저장값을 읽은 뒤에 결과를 보인다.
+  const [{ date, input, dirty, ready }, setState] = useState(() => ({ date: "2026-12-17", input: initialLiberation() }));
   const [blocked, setBlocked] = useState(false);
-  const [defaults] = useState(initialLiberation);
 
-  // 부모가 예시 날짜를 실제 시작일로 바꾼 뒤에만 완료 표시를 판별한다.
   useEffect(() => {
-    if (!ready) return;
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const saved = readSaved();
-      if (saved) setRecord(current => current ?? saved);
-    });
-    function openLink() {
-      if (window.location.hash !== "#liberation") return;
-      const box = ref.current;
-      box.open = true;
-      box.querySelector("summary").focus({ preventScroll: true });
-      box.scrollIntoView({ block: "start", behavior: "instant" });
+    function today() {
+      setState(current => {
+        const next = kstToday(new Date());
+        if (current.ready && current.date === next) return current;
+        const saved = current.ready ? current : readSaved();
+        return saved ? { date: next, input: liberationOnDate(saved.input, saved.date, next), dirty: true, ready: true } :
+          { ...current, date: next, ready: true };
+      });
     }
-    const frame = window.requestAnimationFrame(openLink);
-    window.addEventListener("hashchange", openLink);
+    // 화면을 켜 둔 채 날짜가 바뀌면 다시 볼 때 오늘로 맞춘다.
+    const frame = window.requestAnimationFrame(today);
+    document.addEventListener("visibilitychange", today);
     return () => {
-      active = false;
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("hashchange", openLink);
+      document.removeEventListener("visibilitychange", today);
     };
-  }, [ready]);
+  }, []);
 
   useEffect(() => {
-    if (!record?.dirty) return;
-    const { input, date: savedDate } = record;
+    if (!dirty) return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({ date: savedDate, input }));
+      window.localStorage.setItem(storageKey, JSON.stringify({ date, input }));
     } catch {
       queueMicrotask(() => setBlocked(true));
     }
-  }, [record]);
+  }, [date, input, dirty]);
 
-  if (record && record.date !== date) {
-    setRecord({ date, input: liberationOnDate(record.input, record.date, date), dirty: true });
-  }
-  const input = record?.input ?? defaults;
-  const plan = planLiberation(input, date);
-  function edit(patch) {
-    setRecord({ date, input: { ...input, ...patch }, dirty: true });
-  }
-  return <details className="planSettings libBox" id="liberation" ref={ref}>
-    <summary>해방 계산기{record && !blocked && <small>
-      <DateText day={plan.date} start={date} />
-    </small>}</summary>
-    <LiberationBody input={input} date={date} edit={edit} plan={plan} />
-    {blocked && <small role="status">이 브라우저에서는 해방 입력을 저장할 수 없습니다.</small>}
-  </details>;
-});
-
-export function Liberation({ ready }) {
-  const { s } = usePlanner();
-  return <LiberationBox date={s.date} ready={ready} />;
+  const edit = patch => setState(current => ({ ...current, input: { ...current.input, ...patch }, dirty: true }));
+  return <div className="exp-screen libPage" data-ready={ready === true}>
+    <div className="wrap">
+      <header>
+        <a className="brand" href={assetUrl("/")} aria-label="MAPLE EXP PLANNER">
+          <span className="logo" aria-hidden="true"><svg viewBox="0 0 32 32">
+            <path fill="#bba8ff" d="M5 24V10l4-4 7 9 7-9 4 4v14h-5V15l-6 8-6-8v9z" /><path fill="#fff8cd" d="M25 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" />
+          </svg></span> MAPLE EXP PLANNER
+        </a>
+        <div className="topButtons">
+          <a href={assetUrl("/challengers/")}>경험치 계산기</a>
+          <a href="https://kiraki-lab.github.io/kiraki-spec-scanner/challengers/v2/">빌드 계산기</a>
+        </div>
+      </header>
+      <div className="titlebar"><h1>제네시스 무기 <span>해방 계산기</span></h1></div>
+      <main>
+        {blocked && <p className="note sand" role="status">이 브라우저에서는 저장할 수 없어 지금 입력한 값으로만 계산합니다.</p>}
+        <LiberationBody input={input} date={date} edit={edit} />
+      </main>
+      <footer><span>MAPLE EXP PLANNER</span></footer>
+    </div>
+  </div>;
 }
