@@ -18,7 +18,6 @@ import { Rewards } from "./exp-rewards";
 import { WeekPlan, Weeks } from "./exp-weeks";
 import { Costs } from "./exp-costs";
 import { Settings } from "./exp-dialog";
-import { Liberation } from "./exp-liberation";
 
 const panels = [Routine, Rewards, Weeks, Costs];
 
@@ -32,10 +31,7 @@ function Title({ undo, reset, canUndo, ended }) {
         </svg></span> MAPLE EXP PLANNER
       </a>
       <div className="topButtons">
-        {/* 주소가 이미 #liberation 이면 hashchange 가 나지 않아 직접 알린다. */}
-        <a href="#liberation" onClick={() => {
-          if (window.location.hash === "#liberation") window.dispatchEvent(new Event("hashchange"));
-        }}>해방 계산기</a>
+        <a href={assetUrl("/liberation/")}>해방 계산기</a>
         <a href="https://kiraki-lab.github.io/kiraki-spec-scanner/challengers/v2/">빌드 계산기</a>
         <button onClick={undo} disabled={!canUndo} aria-label="되돌리기"><Icon name="undo" /><span>되돌리기</span></button>
         <button onClick={reset} aria-label="기본값으로 되돌리기"><Icon name="rot" /><span>기본값</span></button>
@@ -253,6 +249,10 @@ export default function ChallengersPlanner() {
     const next = { ArrowRight: (tab + 1) % 4, ArrowLeft: (tab + 3) % 4, Home: 0, End: 3 }[e.key];
     if (next !== undefined) { e.preventDefault(); jump(next, true); }
   }
+  // 해방 계산기가 이 화면 안에 있을 때 나간 주소다.
+  useEffect(() => {
+    if (window.location.hash === "#liberation") window.location.replace(assetUrl("/liberation/"));
+  }, []);
   const Panel = panels[tab];
   const info = /^(result|average|dec|day:|source:|sum|inventory|spend|minimum|pool|per|help:)/.test(dialog) && dialog !== "decTime";
   return <PlannerContext.Provider value={{ ...results, edit, rollback, undo, showToday, open: setDialog, jump, toggleBackupRef, change, why, setWhy }}>
@@ -277,7 +277,6 @@ export default function ChallengersPlanner() {
                 <div className="boardSide"><Bag /><Faster /></div>
               </div>
             </details>
-            <Liberation ready={restored} />
           </div>
           <div className="tabbar" ref={tabsRef} role="tablist" aria-label="계산기 메뉴" onKeyDown={keyDown}>
             {tabs.map(([icon, title], i) => <button key={icon} id={"tab" + i} role="tab" aria-selected={tab === i}
