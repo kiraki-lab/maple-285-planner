@@ -217,6 +217,10 @@ footer p { margin: 0; color: #65636c; font-size: 12px; text-align: center; }
 .topbar, .hero, .view-tabs, .calculator-shell, .standalone-panel, footer { width: min(100% - 32px, 1440px); }
   .topbar { height: 70px; }
   .topbar-status { display: none; }
+  .topbar .brand { gap: 8px; letter-spacing: .06em; }
+  .topbar .brand-mark { flex: none; }
+  .topbar-side { gap: 6px; }
+  .topbar-link { padding: 9px 11px; font-size: 12.5px; }
   .hero { padding: 66px 0 30px; }
   .hero h1 { font-size: clamp(58px, 18vw, 90px); }
   .hero > p { font-size: 16px; }
